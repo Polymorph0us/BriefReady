@@ -8,60 +8,21 @@ interface HeaderProps {
 }
 
 export function Header({ onOpenHistory }: HeaderProps) {
-  const { currentBrief, history, theme, toggleTheme, resetToPaste, isAnalyzing } = useBriefStore();
-
-  const currentStep = isAnalyzing ? 2 : currentBrief ? 3 : 1;
+  const { currentBrief, history, theme, toggleTheme, resetToPaste } = useBriefStore();
 
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-emerald-950/15 bg-[#102B23] text-white shadow-sm">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+    <header className="no-print sticky top-0 z-30 border-b border-emerald-950/15 bg-[#102B23] text-white">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <button
           type="button"
           onClick={resetToPaste}
           className="flex items-center gap-2.5 text-left transition-opacity hover:opacity-90"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#147D5C] font-serif text-base font-bold text-white">
-            B
-          </div>
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="font-serif text-xl font-bold tracking-tight">BriefReady</span>
-              <span className="hidden rounded-full border border-white/15 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-widest text-emerald-200/90 sm:inline-block">
-                Zero Silent Assumptions
-              </span>
-            </div>
-          </div>
+          <span className="font-serif text-xl font-bold tracking-tight">BriefReady</span>
+          <span className="hidden text-xs text-emerald-200/70 sm:inline-block">
+            · Zero Silent Assumptions
+          </span>
         </button>
-
-        {/* 4-Step Flow Indicator */}
-        <nav aria-label="Workflow steps" className="hidden items-center gap-1.5 text-xs lg:flex">
-          {[
-            { step: 1, label: '1. Paste' },
-            { step: 2, label: '2. Analyze' },
-            { step: 3, label: '3. Review' },
-            { step: 4, label: '4. Edit & Export' },
-          ].map((s, idx) => {
-            const active =
-              currentStep === s.step || (currentStep === 3 && s.step === 4 && Boolean(currentBrief));
-            const completed = currentStep > s.step;
-            return (
-              <div key={s.step} className="flex items-center gap-1.5">
-                <span
-                  className={`rounded-full px-2.5 py-1 font-medium transition-colors ${
-                    active
-                      ? 'bg-[#147D5C] text-white'
-                      : completed
-                        ? 'bg-emerald-900/70 text-emerald-200'
-                        : 'bg-white/5 text-emerald-100/50'
-                  }`}
-                >
-                  {s.label}
-                </span>
-                {idx < 3 && <span className="text-emerald-100/30">→</span>}
-              </div>
-            );
-          })}
-        </nav>
 
         <div className="flex items-center gap-2">
           {currentBrief && (

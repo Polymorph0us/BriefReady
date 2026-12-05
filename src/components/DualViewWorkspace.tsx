@@ -91,36 +91,28 @@ export function DualViewWorkspace() {
   const includedQuestionsCount = currentBrief.questions.filter((q) => q.included).length;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
       {/* Top Audit Summary & Export Bar */}
       <div
-        className={`mb-5 rounded-2xl border p-4 shadow-xs sm:p-5 ${
-          isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
+        className={`mb-5 rounded-2xl border p-4 sm:p-5 ${
+          isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200/90 bg-white'
         }`}
       >
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="min-w-0 flex-1">
-            <div className="mb-1.5 flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                  isDark ? 'bg-emerald-950 text-emerald-300' : 'bg-emerald-50 text-[#147D5C]'
-                }`}
-              >
+            <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1 font-medium text-[#147D5C] dark:text-emerald-400">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 100% Quote-Verified
               </span>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                  isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'
-                }`}
-              >
+              <span>·</span>
+              <span>
                 {currentBrief.mode === 'hybrid-llm'
                   ? 'Hybrid GPT-4o-mini + Rules'
                   : 'Local Rule Engine'}
               </span>
-              <span className="text-[11px] text-slate-400">
-                {currentBrief.stats.buzzwordsCaught} vague term(s) flagged
-              </span>
+              <span>·</span>
+              <span>{currentBrief.stats.buzzwordsCaught} vague term(s) flagged</span>
             </div>
 
             <input

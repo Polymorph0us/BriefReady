@@ -12,86 +12,64 @@ export function PasteCanvas() {
   const isOverLimit = charCount > 10000;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
       {/* Hero Banner */}
       <div className="mb-8 text-center">
-        <div
-          className={`mb-3 inline-block text-[11px] font-semibold uppercase tracking-[0.18em] ${
-            isDark ? 'text-emerald-400' : 'text-[#147D5C]'
-          }`}
-        >
-          No login · Browser-first · Quote-verified scoping
-        </div>
-        <h1 className="font-serif text-3xl font-bold tracking-tight sm:text-[40px] sm:leading-[1.15]">
+        <h1 className="font-serif text-3xl font-bold tracking-tight sm:text-[42px] sm:leading-[1.12]">
           Paste a request. Get an auditable brief.
         </h1>
-        <p className={`mx-auto mt-3 max-w-2xl text-sm sm:text-base ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-          Drop in an email, chat log, or meeting notes. BriefReady never fills gaps with guesses—every
-          point lands in <strong>Confirmed</strong> (with verbatim quote), <strong>Unclear</strong>,
-          or <strong>Missing (TBC)</strong>.
+        <p className={`mx-auto mt-3 max-w-xl text-sm sm:text-base ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+          Every point lands in <strong>Confirmed</strong> (with verbatim quote),{' '}
+          <strong>Unclear</strong>, or <strong>Missing (TBC)</strong>—never guessed.
         </p>
       </div>
 
       {/* Paste Card */}
       <div
-        className={`rounded-2xl border p-5 shadow-sm sm:p-6 ${
-          isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
+        className={`rounded-2xl border p-5 sm:p-6 ${
+          isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200/90 bg-white'
         }`}
       >
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Try a sample client inquiry:
-          </span>
-          <div className="flex flex-wrap gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`mr-1 text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              Samples:
+            </span>
             {SAMPLE_REQUESTS.map((sample) => (
               <button
                 key={sample.id}
                 type="button"
                 onClick={() => setRawText(sample.text)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
                   rawText === sample.text
-                    ? 'border-[#147D5C] bg-[#147D5C] text-white'
+                    ? 'bg-[#147D5C] text-white'
                     : isDark
-                      ? 'border-slate-700 bg-slate-800 text-slate-200 hover:border-emerald-600'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-[#147D5C] hover:bg-emerald-50/50'
+                      ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'
                 }`}
               >
-                {sample.label} <span className="opacity-65">({sample.channel})</span>
+                {sample.label}
               </button>
             ))}
           </div>
-        </div>
 
-        {/* Brief Template Selector */}
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Brief template:
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                { id: 'auto', label: 'Auto-Detect' },
-                { id: 'ecommerce', label: 'E-Commerce' },
-                { id: 'saas', label: 'SaaS / Portal' },
-                { id: 'marketing', label: 'Marketing / Redesign' },
-              ] as const
-            ).map((tpl) => (
-              <button
-                key={tpl.id}
-                type="button"
-                onClick={() => setTemplateHint(tpl.id)}
-                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                  templateHint === tpl.id
-                    ? 'border-[#102B23] bg-[#102B23] text-white'
-                    : isDark
-                      ? 'border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-600'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                }`}
-              >
-                {tpl.label}
-              </button>
-            ))}
-          </div>
+          <select
+            value={templateHint}
+            onChange={(e) =>
+              setTemplateHint(e.target.value as 'auto' | 'ecommerce' | 'saas' | 'marketing')
+            }
+            aria-label="Brief template"
+            className={`rounded-lg border px-2.5 py-1 text-xs font-medium outline-none ${
+              isDark
+                ? 'border-slate-700 bg-slate-800 text-slate-200'
+                : 'border-slate-200 bg-slate-50 text-slate-700'
+            }`}
+          >
+            <option value="auto">Template: Auto-Detect</option>
+            <option value="ecommerce">Template: E-Commerce</option>
+            <option value="saas">Template: SaaS / Portal</option>
+            <option value="marketing">Template: Marketing / Redesign</option>
+          </select>
         </div>
 
         <textarea
