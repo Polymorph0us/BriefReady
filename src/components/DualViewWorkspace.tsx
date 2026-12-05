@@ -2,17 +2,11 @@
 
 import { useState } from 'react';
 import {
-  AlertTriangle,
   Check,
-  CheckCircle2,
   ClipboardCopy,
   Download,
-  HelpCircle,
-  ListChecks,
-  MessageSquareText,
   Plus,
   Printer,
-  ShieldCheck,
 } from 'lucide-react';
 import { formatBriefAsMarkdown, formatClientQuestionnaire } from '@/lib/brief/exportBrief';
 import { RequirementCategory, RequirementStatus } from '@/lib/brief/schema';
@@ -34,7 +28,7 @@ export function DualViewWorkspace() {
     theme,
   } = useBriefStore();
 
-  const [copiedType, setCopiedType] = useState<'questions' | 'markdown' | null>(null);
+  const [copiedType, setCopiedType] = useState<'questions' | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newStatus, setNewStatus] = useState<RequirementStatus>('confirmed');
@@ -42,7 +36,6 @@ export function DualViewWorkspace() {
   const [newQuote, setNewQuote] = useState('');
   const [newReason, setNewReason] = useState('');
   const [newQuestion, setNewQuestion] = useState('');
-
   const [newDelivText, setNewDelivText] = useState('');
 
   if (!currentBrief) return null;
@@ -92,17 +85,16 @@ export function DualViewWorkspace() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-      {/* Top Audit Summary & Export Bar */}
+      {/* Top Audit Header */}
       <div
-        className={`mb-5 rounded-2xl border p-4 sm:p-5 ${
-          isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200/90 bg-white'
+        className={`mb-5 rounded-2xl border p-5 ${
+          isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
         }`}
       >
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="min-w-0 flex-1">
-            <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-              <span className="inline-flex items-center gap-1 font-medium text-[#147D5C] dark:text-emerald-400">
-                <ShieldCheck className="h-3.5 w-3.5" />
+            <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-semibold text-[#147D5C] dark:text-emerald-400">
                 100% Quote-Verified
               </span>
               <span>·</span>
@@ -119,7 +111,7 @@ export function DualViewWorkspace() {
               value={currentBrief.projectTitle}
               onChange={(e) => updateProjectTitle(e.target.value)}
               aria-label="Project brief title"
-              className={`w-full bg-transparent font-serif text-xl font-bold tracking-tight outline-none focus:underline sm:text-2xl ${
+              className={`w-full bg-transparent font-serif text-2xl font-bold tracking-tight outline-none focus:underline ${
                 isDark ? 'text-white' : 'text-slate-900'
               }`}
             />
@@ -128,7 +120,6 @@ export function DualViewWorkspace() {
             </p>
           </div>
 
-          {/* Export Action Buttons */}
           <div className="no-print flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -138,7 +129,7 @@ export function DualViewWorkspace() {
               {copiedType === 'questions' ? (
                 <>
                   <Check className="h-3.5 w-3.5" />
-                  Copied Questions!
+                  Copied Questions
                 </>
               ) : (
                 <>
@@ -154,7 +145,7 @@ export function DualViewWorkspace() {
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
                 isDark
                   ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
               <Download className="h-3.5 w-3.5" />
@@ -167,16 +158,15 @@ export function DualViewWorkspace() {
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition ${
                 isDark
                   ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
               <Printer className="h-3.5 w-3.5" />
-              Print / PDF
+              PDF
             </button>
           </div>
         </div>
 
-        {/* Warnings notice (e.g. local fallback or demoted quotes) */}
         {currentBrief.warnings.length > 0 && (
           <div
             className={`mt-3 rounded-xl border px-3.5 py-2 text-xs ${
@@ -192,82 +182,59 @@ export function DualViewWorkspace() {
         )}
       </div>
 
-      {/* Dual-View Grid */}
+      {/* Dual-View Layout */}
       <div className="print-full grid gap-5 lg:grid-cols-12">
-        {/* Left Pane: Raw Request with linked highlights */}
         <div className="lg:col-span-5">
           <div className="lg:sticky lg:top-20">
             <RawTextViewer />
           </div>
         </div>
 
-        {/* Right Pane: Structured Brief, Deliverables, Questionnaire */}
         <div className="lg:col-span-7">
-          {/* Tab Switcher */}
+          {/* Clean Underline Tabs */}
           <div
-            className={`no-print mb-4 flex flex-wrap gap-1.5 rounded-xl border p-1.5 ${
-              isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
+            className={`no-print mb-5 flex items-center gap-6 border-b ${
+              isDark ? 'border-slate-800' : 'border-slate-200'
             }`}
           >
-            <button
-              type="button"
-              onClick={() => setActiveTab('brief')}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                activeTab === 'brief'
-                  ? 'bg-[#102B23] text-white'
-                  : isDark
-                    ? 'text-slate-300 hover:bg-slate-800'
-                    : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Audit Brief ({currentBrief.items.length})
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('deliverables')}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                activeTab === 'deliverables'
-                  ? 'bg-[#102B23] text-white'
-                  : isDark
-                    ? 'text-slate-300 hover:bg-slate-800'
-                    : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <ListChecks className="h-3.5 w-3.5" />
-              Deliverables ({currentBrief.deliverables.length})
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('questions')}
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                activeTab === 'questions'
-                  ? 'bg-[#102B23] text-white'
-                  : isDark
-                    ? 'text-slate-300 hover:bg-slate-800'
-                    : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <MessageSquareText className="h-3.5 w-3.5" />
-              Client Questions ({includedQuestionsCount})
-            </button>
+            {[
+              { id: 'brief' as const, label: `Audit Brief (${currentBrief.items.length})` },
+              { id: 'deliverables' as const, label: `Deliverables (${currentBrief.deliverables.length})` },
+              { id: 'questions' as const, label: `Client Questions (${includedQuestionsCount})` },
+            ].map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`border-b-2 pb-2.5 text-xs font-semibold transition ${
+                    active
+                      ? 'border-[#147D5C] text-[#147D5C] dark:text-emerald-400'
+                      : isDark
+                        ? 'border-transparent text-slate-400 hover:text-slate-200'
+                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          {/* TAB 1: Audit Brief (Confirmed / Unclear / Missing) */}
+          {/* TAB 1: Audit Brief */}
           {activeTab === 'brief' && (
             <div className="space-y-6">
-              <div className="no-print flex items-center justify-between">
+              <div className="no-print flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap gap-2 text-xs">
-                  <span className="rounded-full bg-[#147D5C]/15 px-2.5 py-1 font-semibold text-[#147D5C]">
+                  <span className="rounded-full bg-[#147D5C] px-2.5 py-0.5 font-medium text-white">
                     {confirmed.length} Confirmed
                   </span>
-                  <span className="rounded-full bg-[#E39E2B]/15 px-2.5 py-1 font-semibold text-[#b87a14] dark:text-[#E39E2B]">
+                  <span className="rounded-full bg-[#E39E2B] px-2.5 py-0.5 font-medium text-white">
                     {unclear.length} Unclear
                   </span>
-                  <span className="rounded-full bg-[#D13B47]/15 px-2.5 py-1 font-semibold text-[#D13B47]">
-                    {missing.length} Missing (TBC)
+                  <span className="rounded-full bg-[#D13B47] px-2.5 py-0.5 font-medium text-white">
+                    {missing.length} Missing
                   </span>
                 </div>
 
@@ -289,11 +256,11 @@ export function DualViewWorkspace() {
                 <form
                   onSubmit={handleAddItemSubmit}
                   className={`no-print space-y-3 rounded-xl border p-4 ${
-                    isDark ? 'border-slate-700 bg-slate-900' : 'border-emerald-200 bg-emerald-50/40'
+                    isDark ? 'border-slate-700 bg-slate-900' : 'border-emerald-200 bg-white'
                   }`}
                 >
                   <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Add Manual Requirement / Note
+                    Add Manual Requirement
                   </div>
                   <div className="grid gap-2.5 sm:grid-cols-3">
                     <input
@@ -302,14 +269,14 @@ export function DualViewWorkspace() {
                       placeholder="Requirement title..."
                       required
                       className={`sm:col-span-2 rounded-lg border px-3 py-1.5 text-sm outline-none ${
-                        isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-300 bg-white'
+                        isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-200 bg-slate-50'
                       }`}
                     />
                     <select
                       value={newStatus}
                       onChange={(e) => setNewStatus(e.target.value as RequirementStatus)}
                       className={`rounded-lg border px-2.5 py-1.5 text-xs ${
-                        isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-300 bg-white'
+                        isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-200 bg-slate-50'
                       }`}
                     >
                       <option value="confirmed">Confirmed</option>
@@ -323,13 +290,13 @@ export function DualViewWorkspace() {
                       value={newCategory}
                       onChange={(e) => setNewCategory(e.target.value as RequirementCategory)}
                       className={`rounded-lg border px-2.5 py-1.5 text-xs ${
-                        isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-300 bg-white'
+                        isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-200 bg-slate-50'
                       }`}
                     >
                       {['Feature', 'Design', 'Timeline', 'Scope', 'Payments', 'Fulfillment', 'Content', 'Technical', 'General'].map(
                         (cat) => (
                           <option key={cat} value={cat}>
-                            Category: {cat}
+                            {cat}
                           </option>
                         )
                       )}
@@ -339,9 +306,9 @@ export function DualViewWorkspace() {
                       <input
                         value={newQuote}
                         onChange={(e) => setNewQuote(e.target.value)}
-                        placeholder="Optional verbatim quote from request..."
+                        placeholder="Optional verbatim quote..."
                         className={`rounded-lg border px-3 py-1.5 text-xs outline-none ${
-                          isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-300 bg-white'
+                          isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-200 bg-slate-50'
                         }`}
                       />
                     )}
@@ -354,7 +321,7 @@ export function DualViewWorkspace() {
                         onChange={(e) => setNewReason(e.target.value)}
                         placeholder="Why is this unclear or missing?"
                         className={`rounded-lg border px-3 py-1.5 text-xs outline-none ${
-                          isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-300 bg-white'
+                          isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-200 bg-slate-50'
                         }`}
                       />
                       <input
@@ -362,7 +329,7 @@ export function DualViewWorkspace() {
                         onChange={(e) => setNewQuestion(e.target.value)}
                         placeholder="Question to ask client..."
                         className={`rounded-lg border px-3 py-1.5 text-xs outline-none ${
-                          isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-300 bg-white'
+                          isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-200 bg-slate-50'
                         }`}
                       />
                     </div>
@@ -380,16 +347,14 @@ export function DualViewWorkspace() {
                       type="submit"
                       className="rounded-lg bg-[#147D5C] px-3.5 py-1.5 text-xs font-semibold text-white"
                     >
-                      Add to Brief
+                      Add
                     </button>
                   </div>
                 </form>
               )}
 
-              {/* Bucket 1: Confirmed */}
               <section>
-                <h3 className="mb-2.5 flex items-center gap-2 text-sm font-bold">
-                  <CheckCircle2 className="h-4 w-4 text-[#147D5C]" />
+                <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#147D5C] dark:text-emerald-400">
                   Confirmed Scope ({confirmed.length})
                 </h3>
                 <div className="space-y-2.5">
@@ -403,10 +368,8 @@ export function DualViewWorkspace() {
                 </div>
               </section>
 
-              {/* Bucket 2: Unclear */}
               <section>
-                <h3 className="mb-2.5 flex items-center gap-2 text-sm font-bold">
-                  <AlertTriangle className="h-4 w-4 text-[#E39E2B]" />
+                <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#c98416] dark:text-[#E39E2B]">
                   Unclear / Subjective Terms ({unclear.length})
                 </h3>
                 <div className="space-y-2.5">
@@ -420,10 +383,8 @@ export function DualViewWorkspace() {
                 </div>
               </section>
 
-              {/* Bucket 3: Missing (TBC) */}
               <section>
-                <h3 className="mb-2.5 flex items-center gap-2 text-sm font-bold">
-                  <HelpCircle className="h-4 w-4 text-[#D13B47]" />
+                <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#D13B47]">
                   Missing Decisions — TBC ({missing.length})
                 </h3>
                 <div className="space-y-2.5">
@@ -439,66 +400,74 @@ export function DualViewWorkspace() {
             </div>
           )}
 
-          {/* TAB 2: Deliverables Checklist (Confirmed Scope Only) */}
+          {/* TAB 2: Clean Statement-of-Work Deliverables Checklist */}
           {activeTab === 'deliverables' && (
             <div
-              className={`rounded-2xl border p-5 ${
+              className={`overflow-hidden rounded-2xl border ${
                 isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
               }`}
             >
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <h3 className="text-base font-bold">Statement of Work Deliverables</h3>
-                  <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                    Strictly derived from <strong>Confirmed</strong> requirements only—zero guessed
-                    features.
-                  </p>
-                </div>
+              <div
+                className={`border-b px-5 py-4 ${
+                  isDark ? 'border-slate-800' : 'border-slate-100'
+                }`}
+              >
+                <h3 className="font-serif text-lg font-bold">Deliverables Checklist</h3>
+                <p className={`mt-0.5 text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  Verified scope only—derived strictly from Confirmed items.
+                </p>
               </div>
 
-              <div className="space-y-2.5">
+              <div className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-100'}`}>
                 {currentBrief.deliverables.length === 0 ? (
-                  <div className="rounded-xl border border-dashed p-6 text-center text-xs text-slate-500 dark:border-slate-800">
+                  <div className="p-8 text-center text-xs text-slate-500">
                     No verified deliverables yet. Confirm items in the Audit Brief tab first.
                   </div>
                 ) : (
                   currentBrief.deliverables.map((d) => (
-                    <label
+                    <button
                       key={d.id}
-                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${
-                        isDark
-                          ? 'border-slate-800 bg-slate-950/50 hover:border-slate-700'
-                          : 'border-slate-200 bg-slate-50/50 hover:border-emerald-300'
+                      type="button"
+                      onClick={() => toggleDeliverable(d.id)}
+                      className={`flex w-full items-start gap-3.5 px-5 py-3.5 text-left transition ${
+                        isDark ? 'hover:bg-slate-800/40' : 'hover:bg-slate-50/80'
                       }`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={d.checked}
-                        onChange={() => toggleDeliverable(d.id)}
-                        className="mt-0.5 h-4 w-4 rounded accent-[#147D5C]"
-                      />
-                      <div className="flex-1">
+                      <span
+                        className={`mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border transition ${
+                          d.checked
+                            ? 'border-[#147D5C] bg-[#147D5C] text-white'
+                            : isDark
+                              ? 'border-slate-600 bg-transparent'
+                              : 'border-slate-300 bg-white'
+                        }`}
+                      >
+                        {d.checked && <Check className="h-3 w-3 stroke-[2.5]" />}
+                      </span>
+
+                      <div className="min-w-0 flex-1">
                         <div
                           className={`text-sm font-medium ${
-                            !d.checked ? 'line-through opacity-50' : ''
+                            !d.checked ? 'line-through opacity-45' : ''
                           }`}
                         >
                           {d.title}
                         </div>
                         {d.sourceQuote && (
-                          <div className="mt-1 text-xs italic text-emerald-700 dark:text-emerald-400">
-                            Source: &ldquo;{d.sourceQuote}&rdquo;
+                          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            Quote: <span className="italic">&ldquo;{d.sourceQuote}&rdquo;</span>
                           </div>
                         )}
                       </div>
+
                       <span
-                        className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                          isDark ? 'bg-slate-800 text-slate-300' : 'bg-white text-slate-600'
+                        className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                          isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'
                         }`}
                       >
                         {d.category}
                       </span>
-                    </label>
+                    </button>
                   ))
                 )}
               </div>
@@ -510,19 +479,21 @@ export function DualViewWorkspace() {
                   addDeliverable(newDelivText);
                   setNewDelivText('');
                 }}
-                className="no-print mt-4 flex gap-2"
+                className={`no-print flex gap-2 border-t px-5 py-3.5 ${
+                  isDark ? 'border-slate-800 bg-slate-950/30' : 'border-slate-100 bg-slate-50/50'
+                }`}
               >
                 <input
                   value={newDelivText}
                   onChange={(e) => setNewDelivText(e.target.value)}
                   placeholder="Add an agreed deliverable..."
-                  className={`flex-1 rounded-xl border px-3 py-2 text-xs outline-none ${
-                    isDark ? 'border-slate-700 bg-slate-950' : 'border-slate-200 bg-slate-50'
+                  className={`flex-1 rounded-lg border px-3 py-1.5 text-xs outline-none ${
+                    isDark ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white'
                   }`}
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1 rounded-xl bg-[#147D5C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#147D5C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add
@@ -531,19 +502,23 @@ export function DualViewWorkspace() {
             </div>
           )}
 
-          {/* TAB 3: Client Questionnaire */}
+          {/* TAB 3: Clean Client Questionnaire */}
           {activeTab === 'questions' && (
             <div className="space-y-4">
               <div
-                className={`rounded-2xl border p-5 ${
+                className={`overflow-hidden rounded-2xl border ${
                   isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
                 }`}
               >
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4 ${
+                    isDark ? 'border-slate-800' : 'border-slate-100'
+                  }`}
+                >
                   <div>
-                    <h3 className="text-base font-bold">Prioritized Client Questionnaire</h3>
-                    <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                      Toggle or edit questions before copying into your client reply.
+                    <h3 className="font-serif text-lg font-bold">Client Questionnaire</h3>
+                    <p className={`mt-0.5 text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      Select and customize questions before copying into your reply.
                     </p>
                   </div>
 
@@ -555,76 +530,71 @@ export function DualViewWorkspace() {
                     {copiedType === 'questions' ? (
                       <>
                         <Check className="h-3.5 w-3.5" />
-                        Copied Reply!
+                        Copied Reply
                       </>
                     ) : (
                       <>
                         <ClipboardCopy className="h-3.5 w-3.5" />
-                        Copy Ready-to-Send Reply
+                        Copy Reply
                       </>
                     )}
                   </button>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-100'}`}>
                   {currentBrief.questions.map((q) => (
                     <div
                       key={q.id}
-                      className={`rounded-xl border p-3.5 transition ${
-                        !q.included ? 'opacity-50' : ''
-                      } ${isDark ? 'border-slate-800 bg-slate-950/50' : 'border-slate-200 bg-slate-50/50'}`}
+                      className={`flex items-start gap-3.5 px-5 py-3.5 transition ${
+                        !q.included ? 'opacity-45' : ''
+                      }`}
                     >
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium">
-                          <input
-                            type="checkbox"
-                            checked={q.included}
-                            onChange={() => toggleQuestion(q.id)}
-                            className="h-4 w-4 rounded accent-[#147D5C]"
-                          />
-                          <span>Include in reply</span>
-                        </label>
+                      <button
+                        type="button"
+                        onClick={() => toggleQuestion(q.id)}
+                        aria-label="Toggle question in reply"
+                        className={`mt-1 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border transition ${
+                          q.included
+                            ? 'border-[#147D5C] bg-[#147D5C] text-white'
+                            : isDark
+                              ? 'border-slate-600 bg-transparent'
+                              : 'border-slate-300 bg-white'
+                        }`}
+                      >
+                        {q.included && <Check className="h-3 w-3 stroke-[2.5]" />}
+                      </button>
 
-                        <div className="flex items-center gap-1.5 text-[11px]">
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-1 flex items-center gap-2 text-[11px]">
                           <span
-                            className={`rounded-full px-2 py-0.5 font-semibold uppercase ${
+                            className={`font-semibold uppercase ${
                               q.priority === 'high'
-                                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                ? 'text-[#D13B47]'
                                 : q.priority === 'medium'
-                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                                  : 'bg-slate-500/15 text-slate-600 dark:text-slate-400'
+                                  ? 'text-[#c98416] dark:text-[#E39E2B]'
+                                  : 'text-slate-400'
                             }`}
                           >
                             {q.priority}
                           </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 font-medium ${
-                              q.sourceType === 'unclear'
-                                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                                : 'bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                            }`}
-                          >
-                            {q.sourceType === 'unclear' ? 'From Unclear' : 'From Missing'}
+                          <span className="text-slate-300 dark:text-slate-700">·</span>
+                          <span className="text-slate-500 dark:text-slate-400">
+                            {q.sourceType === 'unclear' ? 'Unclear term' : 'Missing decision'}
                           </span>
                         </div>
-                      </div>
 
-                      <textarea
-                        value={q.question}
-                        onChange={(e) => updateQuestionText(q.id, e.target.value)}
-                        rows={2}
-                        className={`w-full resize-none rounded-lg border p-2 text-xs leading-relaxed outline-none focus:ring-1 ${
-                          isDark
-                            ? 'border-slate-800 bg-slate-900 text-slate-100 focus:border-emerald-500'
-                            : 'border-slate-200 bg-white text-slate-800 focus:border-[#147D5C]'
-                        }`}
-                      />
+                        <textarea
+                          value={q.question}
+                          onChange={(e) => updateQuestionText(q.id, e.target.value)}
+                          rows={2}
+                          className={`w-full resize-none rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-sm leading-relaxed outline-none transition focus:border-slate-300 focus:bg-slate-50 dark:focus:border-slate-700 dark:focus:bg-slate-950`}
+                        />
+                      </div>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Ready-to-Send Email Preview */}
               <div
                 className={`rounded-2xl border p-5 ${
                   isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
