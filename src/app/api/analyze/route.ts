@@ -17,12 +17,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const { rawText } = parsed.data;
+    const { rawText, templateHint } = parsed.data;
     const llmResult = await extractWithLLM(rawText);
     const warnings = llmResult.warning ? [llmResult.warning] : [];
 
     const brief = mergeAndVerifyBrief({
       rawText,
+      templateHint,
       llmExtraction: llmResult.extraction,
       warnings,
     });

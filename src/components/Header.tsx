@@ -1,6 +1,6 @@
 'use client';
 
-import { FileCheck2, History, Moon, Plus, Sun } from 'lucide-react';
+import { History, Moon, Plus, Sun } from 'lucide-react';
 import { useBriefStore } from '@/store/useBriefStore';
 
 interface HeaderProps {
@@ -20,19 +20,16 @@ export function Header({ onOpenHistory }: HeaderProps) {
           onClick={resetToPaste}
           className="flex items-center gap-2.5 text-left transition-opacity hover:opacity-90"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#147D5C] text-white shadow-inner">
-            <FileCheck2 className="h-5 w-5" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#147D5C] font-serif text-base font-bold text-white">
+            B
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="font-serif text-lg font-bold tracking-tight">BriefReady</span>
-              <span className="hidden rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-emerald-200 sm:inline-block">
+            <div className="flex items-center gap-2.5">
+              <span className="font-serif text-xl font-bold tracking-tight">BriefReady</span>
+              <span className="hidden rounded-full border border-white/15 px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-widest text-emerald-200/90 sm:inline-block">
                 Zero Silent Assumptions
               </span>
             </div>
-            <p className="hidden text-xs text-emerald-100/70 sm:block">
-              Verified client briefs &amp; follow-up questions
-            </p>
           </div>
         </button>
 

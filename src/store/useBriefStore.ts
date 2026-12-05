@@ -14,6 +14,7 @@ import {
 
 interface BriefState {
   rawText: string;
+  templateHint: 'auto' | 'ecommerce' | 'saas' | 'marketing';
   currentBrief: BriefAnalysis | null;
   history: BriefAnalysis[];
   activeHighlightId: string | null;
@@ -23,6 +24,7 @@ interface BriefState {
   theme: 'light' | 'dark';
 
   setRawText: (text: string) => void;
+  setTemplateHint: (hint: 'auto' | 'ecommerce' | 'saas' | 'marketing') => void;
   setActiveHighlightId: (id: string | null) => void;
   setActiveTab: (tab: 'brief' | 'deliverables' | 'questions') => void;
   toggleTheme: () => void;
@@ -76,6 +78,7 @@ export const useBriefStore = create<BriefState>()(
   persist(
     (set, get) => ({
       rawText: '',
+      templateHint: 'auto',
       currentBrief: null,
       history: [],
       activeHighlightId: null,
@@ -85,6 +88,7 @@ export const useBriefStore = create<BriefState>()(
       theme: 'light',
 
       setRawText: (text) => set({ rawText: text, error: null }),
+      setTemplateHint: (hint) => set({ templateHint: hint }),
       setActiveHighlightId: (id) => set({ activeHighlightId: id }),
       setActiveTab: (tab) => set({ activeTab: tab }),
       toggleTheme: () => set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })),
@@ -109,7 +113,7 @@ export const useBriefStore = create<BriefState>()(
           const res = await fetch('/api/analyze', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ rawText: textToAnalyze }),
+            body: JSON.stringify({ rawText: textToAnalyze, templateHint: get().templateHint }),
           });
           const data = await res.json();
           if (!res.ok) {

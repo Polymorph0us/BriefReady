@@ -34,10 +34,11 @@ function findExactQuoteSpan(
  */
 export function mergeAndVerifyBrief(params: {
   rawText: string;
+  templateHint?: string;
   llmExtraction?: LLMExtraction | null;
   warnings?: string[];
 }): BriefAnalysis {
-  const { rawText, llmExtraction } = params;
+  const { rawText, templateHint, llmExtraction } = params;
   const warnings = [...(params.warnings ?? [])];
 
   const ruleUnclear = extractUnclearByRules(rawText);
@@ -126,7 +127,7 @@ export function mergeAndVerifyBrief(params: {
   } else {
     // Pure local rule engine mode
     const ruleConfirmed = extractConfirmedByRules(rawText);
-    const ruleMissing = extractMissingByRules(rawText);
+    const ruleMissing = extractMissingByRules(rawText, templateHint);
 
     // Final safety check on rule-confirmed items too
     for (const item of ruleConfirmed) {

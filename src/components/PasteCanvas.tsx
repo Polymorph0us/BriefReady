@@ -1,11 +1,11 @@
 'use client';
 
-import { AlertTriangle, ArrowRight, CheckCircle2, HelpCircle, Loader2, Sparkles } from 'lucide-react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import { SAMPLE_REQUESTS } from '@/lib/brief/samples';
 import { useBriefStore } from '@/store/useBriefStore';
 
 export function PasteCanvas() {
-  const { rawText, setRawText, analyzeRawText, isAnalyzing, error, theme } = useBriefStore();
+  const { rawText, setRawText, templateHint, setTemplateHint, analyzeRawText, isAnalyzing, error, theme } = useBriefStore();
   const isDark = theme === 'dark';
 
   const charCount = rawText.length;
@@ -16,20 +16,17 @@ export function PasteCanvas() {
       {/* Hero Banner */}
       <div className="mb-8 text-center">
         <div
-          className={`mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-            isDark
-              ? 'bg-emerald-950/70 text-emerald-300 ring-1 ring-emerald-800'
-              : 'bg-emerald-50 text-[#147D5C] ring-1 ring-emerald-200'
+          className={`mb-3 inline-block text-[11px] font-semibold uppercase tracking-[0.18em] ${
+            isDark ? 'text-emerald-400' : 'text-[#147D5C]'
           }`}
         >
-          <Sparkles className="h-3.5 w-3.5" />
           No login · Browser-first · Quote-verified scoping
         </div>
-        <h1 className="font-serif text-3xl font-bold tracking-tight sm:text-4xl">
-          Paste a messy client request. Get an auditable brief.
+        <h1 className="font-serif text-3xl font-bold tracking-tight sm:text-[40px] sm:leading-[1.15]">
+          Paste a request. Get an auditable brief.
         </h1>
         <p className={`mx-auto mt-3 max-w-2xl text-sm sm:text-base ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-          Drop in an email, Slack message, or meeting notes. BriefReady never invents specs—every
+          Drop in an email, chat log, or meeting notes. BriefReady never fills gaps with guesses—every
           point lands in <strong>Confirmed</strong> (with verbatim quote), <strong>Unclear</strong>,
           or <strong>Missing (TBC)</strong>.
         </p>
@@ -60,6 +57,38 @@ export function PasteCanvas() {
                 }`}
               >
                 {sample.label} <span className="opacity-65">({sample.channel})</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Brief Template Selector */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <span className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            Brief template:
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: 'auto', label: 'Auto-Detect' },
+                { id: 'ecommerce', label: 'E-Commerce' },
+                { id: 'saas', label: 'SaaS / Portal' },
+                { id: 'marketing', label: 'Marketing / Redesign' },
+              ] as const
+            ).map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => setTemplateHint(tpl.id)}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                  templateHint === tpl.id
+                    ? 'border-[#102B23] bg-[#102B23] text-white'
+                    : isDark
+                      ? 'border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-600'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                }`}
+              >
+                {tpl.label}
               </button>
             ))}
           </div>
@@ -140,12 +169,11 @@ export function PasteCanvas() {
       {/* Three-Bucket Promise */}
       <div className="mt-8 grid gap-4 sm:grid-cols-3">
         <div
-          className={`rounded-xl border p-4 ${
+          className={`rounded-xl border p-5 ${
             isDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-white'
           }`}
         >
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#147D5C] px-2.5 py-0.5 text-xs font-semibold text-white">
-            <CheckCircle2 className="h-3.5 w-3.5" />
+          <div className="mb-2.5 inline-block rounded-full bg-[#147D5C] px-3 py-0.5 text-xs font-semibold text-white">
             Confirmed
           </div>
           <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
@@ -155,12 +183,11 @@ export function PasteCanvas() {
         </div>
 
         <div
-          className={`rounded-xl border p-4 ${
+          className={`rounded-xl border p-5 ${
             isDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-white'
           }`}
         >
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#E39E2B] px-2.5 py-0.5 text-xs font-semibold text-white">
-            <AlertTriangle className="h-3.5 w-3.5" />
+          <div className="mb-2.5 inline-block rounded-full bg-[#E39E2B] px-3 py-0.5 text-xs font-semibold text-white">
             Unclear
           </div>
           <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
@@ -170,12 +197,11 @@ export function PasteCanvas() {
         </div>
 
         <div
-          className={`rounded-xl border p-4 ${
+          className={`rounded-xl border p-5 ${
             isDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-white'
           }`}
         >
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#D13B47] px-2.5 py-0.5 text-xs font-semibold text-white">
-            <HelpCircle className="h-3.5 w-3.5" />
+          <div className="mb-2.5 inline-block rounded-full bg-[#D13B47] px-3 py-0.5 text-xs font-semibold text-white">
             Missing (TBC)
           </div>
           <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>

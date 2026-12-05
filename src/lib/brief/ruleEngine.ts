@@ -81,6 +81,7 @@ interface MissingCheck {
   title: string;
   category: RequirementCategory;
   appliesIf: RegExp;
+  templates?: string[];
   satisfiedIf: RegExp;
   reason: string;
   question: string;
@@ -93,6 +94,7 @@ const MISSING_CHECKS: MissingCheck[] = [
     title: 'Payment gateway & checkout rules (TBC)',
     category: 'Payments',
     appliesIf: /\b(e-?commerce|order|checkout|store|shop|subscription|sell|paid|booking)\b/i,
+    templates: ['ecommerce', 'saas'],
     satisfiedIf: /\b(stripe|paypal|square|razorpay|shopify\s+payments|apple\s+pay|cash\s+on\s+delivery|offline\s+payment|invoice)\b/i,
     reason: 'Transactional flow mentioned without specifying a payment processor or accepted payment methods.',
     question: 'Which payment gateway(s) do you want to support (e.g., Stripe, PayPal, Apple Pay, or pay-on-pickup)?',
@@ -103,6 +105,7 @@ const MISSING_CHECKS: MissingCheck[] = [
     title: 'Delivery radius, pickup & shipping rules (TBC)',
     category: 'Fulfillment',
     appliesIf: /\b(deliver|delivered|delivery|shipping|ship|pickup|fulfillment)\b/i,
+    templates: ['ecommerce'],
     satisfiedIf: /\b(radius|zip\s*code|miles|km|fedex|ups|usps|in-store\s+pickup|courier|delivery\s+fee)\b/i,
     reason: 'Delivery was requested, but zones, fees, lead times, and pickup options are unstated.',
     question: 'What are your delivery rules (local radius or zip codes, delivery fees, minimum order, and in-store pickup options)?',
@@ -113,6 +116,7 @@ const MISSING_CHECKS: MissingCheck[] = [
     title: 'Content, photography & product copy ownership (TBC)',
     category: 'Content',
     appliesIf: /./,
+    templates: ['ecommerce', 'marketing'],
     satisfiedIf: /\b(we\s+will\s+provide\s+(?:photos|copy|images)|copy\s+is\s+ready|photos\s+ready|brand\s+assets\s+provided)\b/i,
     reason: 'No mention of who supplies product photos, menu/page copy, or brand guidelines.',
     question: 'Will you supply final text copy, product/team photos, and brand assets, or do you need copywriting and photography support?',
@@ -123,6 +127,7 @@ const MISSING_CHECKS: MissingCheck[] = [
     title: 'Target launch date & milestones (TBC)',
     category: 'Timeline',
     appliesIf: /./,
+    templates: ['ecommerce', 'saas', 'marketing'],
     satisfiedIf: /\b(january|february|march|april|may|june|july|august|september|october|november|december|\d{1,2}\/\d{1,2}|\d+\s+weeks?|\d+\s+months?|q[1-4]\s+20\d{2})\b/i,
     reason: 'No concrete calendar date or milestone schedule is stated in the request.',
     question: 'What specific target launch date are you aiming for, and are there key review milestones along the way?',
@@ -133,6 +138,7 @@ const MISSING_CHECKS: MissingCheck[] = [
     title: 'User accounts, roles & permissions (TBC)',
     category: 'Technical',
     appliesIf: /\b(portal|dashboard|track|message|member|account|login|client|coach)\b/i,
+    templates: ['saas'],
     satisfiedIf: /\b(oauth|sso|google\s+login|magic\s+link|guest\s+checkout|role-based|admin\s+role)\b/i,
     reason: 'Interactive or portal features mentioned without clarifying authentication or user role permissions.',
     question: 'Do users need accounts/login (email/password, Google sign-in, or guest access), and what roles or permissions exist?',
@@ -143,6 +149,7 @@ const MISSING_CHECKS: MissingCheck[] = [
     title: 'Budget range & post-launch maintenance (TBC)',
     category: 'Scope',
     appliesIf: /./,
+    templates: ['ecommerce', 'saas', 'marketing'],
     satisfiedIf: /\$\s?\d+|€\s?\d+|£\s?\d+|budget\s+is\s+\d+|retainer/i,
     reason: 'Budget expectations and ongoing hosting/maintenance responsibilities are not defined.',
     question: 'Do you have an estimated budget range for this phase, and who will manage hosting and ongoing updates after launch?',
@@ -273,10 +280,12 @@ export function extractUnclearByRules(rawText: string): {
   return { items, buzzwordsCaught: vagueMatches.length };
 }
 
-export function extractMissingByRules(rawText: string): RequirementItem[] {
+export function extractMissingByRules(rawText: string, templateHint?: string): RequirementItem[] {
   const missing: RequirementItem[] = [];
+  const useTemplate = templateHint && templateHint !== 'auto';
   for (const check of MISSING_CHECKS) {
-    if (check.appliesIf.test(rawText) && !check.satisfiedIf.test(rawText)) {
+    const matchesTemplate = useTemplate && check.templates?.includes(templateHint);
+    if ((matchesTemplate || check.appliesIf.test(rawText)) && !check.satisfiedIf.test(rawText)) {
       missing.push({
         id: check.id,
         title: check.title,
