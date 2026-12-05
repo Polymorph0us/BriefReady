@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest: #102B23;
+  --color-forest-light: #173B30;
+  --color-confirmed: #147D5C;
+  --color-unclear: #E39E2B;
+  --color-missing: #D13B47;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  .print-full {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}

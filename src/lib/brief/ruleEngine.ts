@@ -1,0 +1,331 @@
+import {
+  DeliverableItem,
+  Priority,
+  QuestionItem,
+  RequirementCategory,
+  RequirementItem,
+} from './schema';
+import { detectVagueTerms, VagueMatch } from './vagueTerms';
+
+export interface ConfirmedRulePattern {
+  regex: RegExp;
+  titleBuilder: (matchText: string) => string;
+  category: RequirementCategory;
+}
+
+const CONFIRMED_PATTERNS: ConfirmedRulePattern[] = [
+  {
+    regex: /\b(e-?commerce\s+(?:website|site|store|platform)|online\s+store)\b/i,
+    titleBuilder: () => 'E-commerce storefront',
+    category: 'Feature',
+  },
+  {
+    regex: /\b(view\s+(?:our|the)\s+menu|menu\s+display|browse\s+(?:products|catalog|menu))\b/i,
+    titleBuilder: (m) => `Menu / catalog display (${m.toLowerCase()})`,
+    category: 'Feature',
+  },
+  {
+    regex: /\b(order\s+[^.,;!?\n]{3,45}?\s+online|online\s+ordering|place\s+orders?\s+online)\b/i,
+    titleBuilder: () => 'Online ordering flow',
+    category: 'Feature',
+  },
+  {
+    regex: /\b(have\s+it\s+delivered|local\s+delivery|home\s+delivery|shipping\s+support|delivery\s+option)\b/i,
+    titleBuilder: () => 'Order delivery capability',
+    category: 'Fulfillment',
+  },
+  {
+    regex: /\b(book\s+(?:\d+-on-\d+|1-on-1|one-on-one|appointments?|sessions?|classes?|calls?)|appointment\s+booking|calendar\s+scheduling|scheduling)\b/i,
+    titleBuilder: () => 'Appointment / session booking & scheduling',
+    category: 'Feature',
+  },
+  {
+    regex: /\b(track\s+(?:weekly\s+)?workout\s+plans?|progress\s+tracking|analytics\s+dashboard|dashboard)\b/i,
+    titleBuilder: () => 'Tracking / dashboard view',
+    category: 'Feature',
+  },
+  {
+    regex: /\b(message\s+(?:their\s+)?coach|in-app\s+(?:chat|messaging)|direct\s+messaging|live\s+chat)\b/i,
+    titleBuilder: () => 'Direct messaging feature',
+    category: 'Feature',
+  },
+  {
+    regex: /\b(practice\s+areas|attorney\s+bios|team\s+bios|about\s+page|testimonials)\b/i,
+    titleBuilder: (m) => `Content section: ${m}`,
+    category: 'Content',
+  },
+  {
+    regex: /\b(consultation\s+request\s+form|contact\s+form|lead\s+capture\s+form|intake\s+form|signup\s+form)\b/i,
+    titleBuilder: (m) => `Interactive ${m.toLowerCase()}`,
+    category: 'Feature',
+  },
+  {
+    regex: /\b(web\s+portal|client\s+portal|customer\s+portal|member\s+portal|mobile\s+app|web\s+app)\b/i,
+    titleBuilder: (m) => `Platform: ${m.toLowerCase()}`,
+    category: 'Technical',
+  },
+  {
+    regex: /\b(redesign\s+(?:their|our|the)\s+[^.,;!?\n]{3,40}|website\s+redesign)\b/i,
+    titleBuilder: () => 'Website redesign scope',
+    category: 'Design',
+  },
+  {
+    regex: /\b(blog|cms|content\s+management|admin\s+panel|inventory\s+management)\b/i,
+    titleBuilder: (m) => `Management feature: ${m}`,
+    category: 'Feature',
+  },
+];
+
+interface MissingCheck {
+  id: string;
+  title: string;
+  category: RequirementCategory;
+  appliesIf: RegExp;
+  satisfiedIf: RegExp;
+  reason: string;
+  question: string;
+  priority: Priority;
+}
+
+const MISSING_CHECKS: MissingCheck[] = [
+  {
+    id: 'missing-payment',
+    title: 'Payment gateway & checkout rules (TBC)',
+    category: 'Payments',
+    appliesIf: /\b(e-?commerce|order|checkout|store|shop|subscription|sell|paid|booking)\b/i,
+    satisfiedIf: /\b(stripe|paypal|square|razorpay|shopify\s+payments|apple\s+pay|cash\s+on\s+delivery|offline\s+payment|invoice)\b/i,
+    reason: 'Transactional flow mentioned without specifying a payment processor or accepted payment methods.',
+    question: 'Which payment gateway(s) do you want to support (e.g., Stripe, PayPal, Apple Pay, or pay-on-pickup)?',
+    priority: 'high',
+  },
+  {
+    id: 'missing-delivery',
+    title: 'Delivery radius, pickup & shipping rules (TBC)',
+    category: 'Fulfillment',
+    appliesIf: /\b(deliver|delivered|delivery|shipping|ship|pickup|fulfillment)\b/i,
+    satisfiedIf: /\b(radius|zip\s*code|miles|km|fedex|ups|usps|in-store\s+pickup|courier|delivery\s+fee)\b/i,
+    reason: 'Delivery was requested, but zones, fees, lead times, and pickup options are unstated.',
+    question: 'What are your delivery rules (local radius or zip codes, delivery fees, minimum order, and in-store pickup options)?',
+    priority: 'high',
+  },
+  {
+    id: 'missing-content',
+    title: 'Content, photography & product copy ownership (TBC)',
+    category: 'Content',
+    appliesIf: /./,
+    satisfiedIf: /\b(we\s+will\s+provide\s+(?:photos|copy|images)|copy\s+is\s+ready|photos\s+ready|brand\s+assets\s+provided)\b/i,
+    reason: 'No mention of who supplies product photos, menu/page copy, or brand guidelines.',
+    question: 'Will you supply final text copy, product/team photos, and brand assets, or do you need copywriting and photography support?',
+    priority: 'medium',
+  },
+  {
+    id: 'missing-deadline',
+    title: 'Target launch date & milestones (TBC)',
+    category: 'Timeline',
+    appliesIf: /./,
+    satisfiedIf: /\b(january|february|march|april|may|june|july|august|september|october|november|december|\d{1,2}\/\d{1,2}|\d+\s+weeks?|\d+\s+months?|q[1-4]\s+20\d{2})\b/i,
+    reason: 'No concrete calendar date or milestone schedule is stated in the request.',
+    question: 'What specific target launch date are you aiming for, and are there key review milestones along the way?',
+    priority: 'high',
+  },
+  {
+    id: 'missing-auth',
+    title: 'User accounts, roles & permissions (TBC)',
+    category: 'Technical',
+    appliesIf: /\b(portal|dashboard|track|message|member|account|login|client|coach)\b/i,
+    satisfiedIf: /\b(oauth|sso|google\s+login|magic\s+link|guest\s+checkout|role-based|admin\s+role)\b/i,
+    reason: 'Interactive or portal features mentioned without clarifying authentication or user role permissions.',
+    question: 'Do users need accounts/login (email/password, Google sign-in, or guest access), and what roles or permissions exist?',
+    priority: 'medium',
+  },
+  {
+    id: 'missing-budget',
+    title: 'Budget range & post-launch maintenance (TBC)',
+    category: 'Scope',
+    appliesIf: /./,
+    satisfiedIf: /\$\s?\d+|€\s?\d+|£\s?\d+|budget\s+is\s+\d+|retainer/i,
+    reason: 'Budget expectations and ongoing hosting/maintenance responsibilities are not defined.',
+    question: 'Do you have an estimated budget range for this phase, and who will manage hosting and ongoing updates after launch?',
+    priority: 'low',
+  },
+];
+
+export function inferProjectTitle(rawText: string): string {
+  const lower = rawText.toLowerCase();
+  if (lower.includes('bakery') || lower.includes('sourdough')) return 'Artisanal Bakery Web & Ordering Brief';
+  if (lower.includes('training') || lower.includes('workout') || lower.includes('fitness'))
+    return 'Fitness Coaching Portal Brief';
+  if (lower.includes('law') || lower.includes('attorney')) return 'Law Firm Website Redesign Brief';
+  if (lower.includes('e-commerce') || lower.includes('ecommerce') || lower.includes('online store'))
+    return 'E-Commerce Website Brief';
+  if (lower.includes('portal') || lower.includes('dashboard')) return 'Web Portal Project Brief';
+  return 'Client Project Brief';
+}
+
+export function extractConfirmedByRules(rawText: string): RequirementItem[] {
+  const items: RequirementItem[] = [];
+  const usedSpans: Array<{ start: number; end: number }> = [];
+
+  CONFIRMED_PATTERNS.forEach((pattern, index) => {
+    const match = pattern.regex.exec(rawText);
+    if (!match || match.index === undefined) return;
+
+    const quoteStart = match.index;
+    const quoteEnd = quoteStart + match[0].length;
+    const overlaps = usedSpans.some((s) => !(quoteEnd <= s.start || quoteStart >= s.end));
+    if (overlaps) return;
+
+    usedSpans.push({ start: quoteStart, end: quoteEnd });
+    const exactQuote = rawText.slice(quoteStart, quoteEnd);
+
+    items.push({
+      id: `conf-rule-${index + 1}`,
+      title: pattern.titleBuilder(exactQuote),
+      status: 'confirmed',
+      category: pattern.category,
+      quote: exactQuote,
+      quoteStart,
+      quoteEnd,
+      confidence: 1,
+    });
+  });
+
+  // Fallback sentence-level extraction for explicit "want/need/must" concrete clauses if few matched
+  if (items.length === 0) {
+    const sentences = rawText
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 12 && s.length <= 160);
+
+    for (const sentence of sentences.slice(0, 3)) {
+      const idx = rawText.indexOf(sentence);
+      if (idx === -1) continue;
+      // Avoid pure fluff sentences without concrete nouns/verbs
+      if (/\b(want|need|must|include|should|build|create|display|support)\b/i.test(sentence)) {
+        items.push({
+          id: `conf-clause-${items.length + 1}`,
+          title: sentence.replace(/[.!?]+$/, ''),
+          status: 'confirmed',
+          category: 'General',
+          quote: sentence,
+          quoteStart: idx,
+          quoteEnd: idx + sentence.length,
+          confidence: 0.75,
+        });
+      }
+    }
+  }
+
+  return items;
+}
+
+export function vagueMatchToRequirement(match: VagueMatch, idx: number): RequirementItem {
+  return {
+    id: `unclear-rule-${idx + 1}`,
+    title: `"${match.quote}" needs concrete definition`,
+    status: 'unclear',
+    category: match.category,
+    quote: match.quote,
+    quoteStart: match.quoteStart,
+    quoteEnd: match.quoteEnd,
+    reason: match.whatToDefine,
+    question: match.question,
+    confidence: match.confidence,
+    priority: match.priority,
+  };
+}
+
+export function extractUnclearByRules(rawText: string): {
+  items: RequirementItem[];
+  buzzwordsCaught: number;
+} {
+  const vagueMatches = detectVagueTerms(rawText);
+  const items = vagueMatches.map((m, idx) => vagueMatchToRequirement(m, idx));
+
+  // Also flag tentative / conditional scope phrases ("if possible", "maybe", "thinking about")
+  const tentativeRegex = /\b(if\s+possible|maybe|thinking\s+about|nice\s+to\s+have|eventually)\b[^.,;!?\n]{0,45}/gi;
+  let tentativeMatch: RegExpExecArray | null;
+  let extraIdx = 0;
+  while ((tentativeMatch = tentativeRegex.exec(rawText)) !== null) {
+    const start = tentativeMatch.index;
+    const end = start + tentativeMatch[0].length;
+    const overlaps = items.some(
+      (i) => i.quoteStart !== undefined && i.quoteEnd !== undefined && !(end <= i.quoteStart || start >= i.quoteEnd)
+    );
+    if (overlaps) continue;
+    extraIdx += 1;
+    const quote = rawText.slice(start, end).trim();
+    items.push({
+      id: `unclear-tentative-${extraIdx}`,
+      title: `Tentative scope: "${quote}"`,
+      status: 'unclear',
+      category: 'Scope',
+      quote,
+      quoteStart: start,
+      quoteEnd: start + quote.length,
+      reason: 'Phrased as optional or tentative — clarify whether this is in v1 scope or phase 2.',
+      question: `Should "${quote}" be included in the initial launch scope, or deferred to a later phase?`,
+      confidence: 0.85,
+      priority: 'medium',
+    });
+  }
+
+  return { items, buzzwordsCaught: vagueMatches.length };
+}
+
+export function extractMissingByRules(rawText: string): RequirementItem[] {
+  const missing: RequirementItem[] = [];
+  for (const check of MISSING_CHECKS) {
+    if (check.appliesIf.test(rawText) && !check.satisfiedIf.test(rawText)) {
+      missing.push({
+        id: check.id,
+        title: check.title,
+        status: 'missing',
+        category: check.category,
+        reason: check.reason,
+        question: check.question,
+        priority: check.priority,
+      });
+    }
+  }
+  return missing;
+}
+
+export function buildDeliverablesFromConfirmed(items: RequirementItem[]): DeliverableItem[] {
+  return items
+    .filter((item) => item.status === 'confirmed')
+    .map((item, idx) => ({
+      id: `deliv-${idx + 1}`,
+      title: item.title,
+      category: item.category,
+      sourceQuote: item.quote,
+      checked: true,
+    }));
+}
+
+export function buildQuestionsFromItems(items: RequirementItem[]): QuestionItem[] {
+  const priorityOrder: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
+  const seenQuestions = new Set<string>();
+  const questions: QuestionItem[] = [];
+
+  const candidates = items
+    .filter((item) => (item.status === 'unclear' || item.status === 'missing') && item.question)
+    .sort((a, b) => priorityOrder[a.priority ?? 'medium'] - priorityOrder[b.priority ?? 'medium']);
+
+  for (const item of candidates) {
+    const normalized = (item.question ?? '').trim().toLowerCase();
+    if (!normalized || seenQuestions.has(normalized)) continue;
+    seenQuestions.add(normalized);
+
+    questions.push({
+      id: `q-${questions.length + 1}`,
+      question: item.question!.trim(),
+      priority: item.priority ?? 'medium',
+      sourceType: item.status === 'unclear' ? 'unclear' : 'missing',
+      relatedTerm: item.quote ?? item.title,
+      included: true,
+    });
+  }
+
+  return questions;
+}

@@ -1,0 +1,162 @@
+import { LLMExtraction, LLMExtractionSchema } from './schema';
+
+const LLM_TIMEOUT_MS = 5000;
+
+const SYSTEM_PROMPT = `You are BriefReady, a strict project-scoping extraction engine.
+Your core rule is ZERO SILENT ASSUMPTIONS:
+1. "confirmed": ONLY facts explicitly stated in the client's text. Every confirmed item MUST include an exact, character-for-character verbatim substring "quote" copied directly from the raw text. Never paraphrase or invent a quote.
+2. "unclear": Vague, subjective, or ambiguous terms (e.g., "modern", "sleek", "simple to use", "ASAP", "quickly") with a verbatim quote, why it needs a concrete metric/reference, and a polite clarifying question. Ignore false positives like "Modern Warfare".
+3. "missing": Essential project decisions NOT mentioned at all (payment gateway, delivery rules, content/photo ownership, target date, auth/roles, budget) marked with a polite client question.
+Never invent specs, product counts, tech stacks, or timelines that are not in the raw text.`;
+
+const JSON_SCHEMA = {
+  name: 'brief_extraction',
+  strict: true,
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['projectTitle', 'clientSummary', 'confirmed', 'unclear', 'missing'],
+    properties: {
+      projectTitle: { type: 'string' },
+      clientSummary: { type: 'string' },
+      confirmed: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['title', 'category', 'quote'],
+          properties: {
+            title: { type: 'string' },
+            category: {
+              type: 'string',
+              enum: ['Feature', 'Design', 'Timeline', 'Scope', 'Payments', 'Fulfillment', 'Content', 'Technical', 'General'],
+            },
+            quote: { type: 'string' },
+          },
+        },
+      },
+      unclear: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['title', 'category', 'quote', 'reason', 'question', 'confidence', 'priority'],
+          properties: {
+            title: { type: 'string' },
+            category: {
+              type: 'string',
+              enum: ['Feature', 'Design', 'Timeline', 'Scope', 'Payments', 'Fulfillment', 'Content', 'Technical', 'General'],
+            },
+            quote: { type: 'string' },
+            reason: { type: 'string' },
+            question: { type: 'string' },
+            confidence: { type: 'number' },
+            priority: { type: 'string', enum: ['high', 'medium', 'low'] },
+          },
+        },
+      },
+      missing: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['title', 'category', 'reason', 'question', 'priority'],
+          properties: {
+            title: { type: 'string' },
+            category: {
+              type: 'string',
+              enum: ['Feature', 'Design', 'Timeline', 'Scope', 'Payments', 'Fulfillment', 'Content', 'Technical', 'General'],
+            },
+            reason: { type: 'string' },
+            question: { type: 'string' },
+            priority: { type: 'string', enum: ['high', 'medium', 'low'] },
+          },
+        },
+      },
+    },
+  },
+};
+
+export interface LLMResult {
+  extraction: LLMExtraction | null;
+  warning?: string;
+}
+
+/**
+ * Calls OpenAI gpt-4o-mini with strict JSON Schema and a 5-second timeout.
+ * Returns null cleanly if no API key is configured or on timeout/error so the
+ * local rule engine can fulfill the request without stalling.
+ */
+export async function extractWithLLM(rawText: string): Promise<LLMResult> {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    return {
+      extraction: null,
+      warning: 'Running in Local Rule Engine mode (add OPENAI_API_KEY in .env.local to enable GPT-4o-mini hybrid extraction).',
+    };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), LLM_TIMEOUT_MS);
+
+  try {
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        temperature: 0.1,
+        response_format: {
+          type: 'json_schema',
+          json_schema: JSON_SCHEMA,
+        },
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: `Analyze this raw client request:\n\n${rawText}` },
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      return {
+        extraction: null,
+        warning: `LLM service returned HTTP ${response.status}; fell back to local rule engine.`,
+      };
+    }
+
+    const data = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) {
+      return {
+        extraction: null,
+        warning: 'LLM returned an empty response; fell back to local rule engine.',
+      };
+    }
+
+    const parsed = LLMExtractionSchema.safeParse(JSON.parse(content));
+    if (!parsed.success) {
+      return {
+        extraction: null,
+        warning: 'LLM output failed Zod schema validation; fell back to local rule engine.',
+      };
+    }
+
+    return { extraction: parsed.data };
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    return {
+      extraction: null,
+      warning: isAbort
+        ? 'LLM timed out after 5 seconds; fell back to local rule engine.'
+        : 'LLM request failed; fell back to local rule engine.',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}

@@ -1,0 +1,276 @@
+import { Priority, RequirementCategory } from './schema';
+
+export interface VagueTermRule {
+  term: string;
+  category: RequirementCategory;
+  whatToDefine: string;
+  question: string;
+  priority: Priority;
+  /** Context regexes that indicate a false positive (e.g., "Modern Warfare"). */
+  falsePositiveContexts?: RegExp[];
+}
+
+interface VagueGroupInput {
+  terms: string[];
+  category: RequirementCategory;
+  whatToDefine: string;
+  question: string;
+  priority: Priority;
+  falsePositiveContexts?: RegExp[];
+}
+
+const VAGUE_GROUPS: VagueGroupInput[] = [
+  {
+    terms: [
+      'modern',
+      'sleek',
+      'look great',
+      'looks great',
+      'stunning',
+      'beautiful',
+      'gorgeous',
+      'attractive',
+      'eye-catching',
+      'eye catching',
+      'polished',
+      'clean design',
+      'minimalist',
+      'minimalistic',
+      'trendy',
+      'fresh look',
+      'premium look',
+      'luxury',
+      'high-end',
+      'upscale',
+      'stylish',
+      'cool',
+      'nice looking',
+      'pretty',
+      'vibrant',
+      'aesthetic',
+      'classy',
+      'sharp',
+      'professional look',
+      'memorable',
+      'wow factor',
+      'cutting-edge',
+      'next-gen',
+    ],
+    category: 'Design',
+    whatToDefine: 'Subjective visual style — needs 2-3 reference sites, brand colors, or typography rules.',
+    question: 'Could you share 2–3 reference websites whose look and feel you like, along with any existing brand colors or logo files?',
+    priority: 'medium',
+    falsePositiveContexts: [/\bmodern warfare\b/i, /\bmodern family\b/i, /\bmodern art\b/i, /\bclean energy\b/i],
+  },
+  {
+    terms: [
+      'simple to use',
+      'easy to use',
+      'user-friendly',
+      'user friendly',
+      'intuitive',
+      'seamless',
+      'effortless',
+      'smooth experience',
+      'frictionless',
+      'foolproof',
+      'straightforward',
+      'convenient',
+      'accessible',
+      'engaging',
+      'interactive',
+      'delightful',
+      'snappy',
+      'super fast',
+      'blazing fast',
+      'lightning fast',
+    ],
+    category: 'Scope',
+    whatToDefine: 'Subjective UX goal — needs defined user flows, target actions, and concrete acceptance criteria.',
+    question: 'Which specific user steps matter most (for example, checkout in under 3 clicks, guest vs. account login, or mobile-first ordering)?',
+    priority: 'medium',
+    falsePositiveContexts: [/\bsimple syrup\b/i],
+  },
+  {
+    terms: [
+      'asap',
+      'quickly',
+      'soon',
+      'urgent',
+      'urgently',
+      'rush',
+      'right away',
+      'immediately',
+      'fast turnaround',
+      'quick turnaround',
+      'tight deadline',
+      'shortly',
+      'as soon as possible',
+      'in no time',
+      'yesterday',
+      'early next month',
+      'sometime soon',
+      'before long',
+      'fast',
+    ],
+    category: 'Timeline',
+    whatToDefine: 'Ambiguous timeline — needs an exact target launch date and any hard event deadlines.',
+    question: 'What is your target launch date, and is there a fixed event or milestone driving that deadline?',
+    priority: 'high',
+    falsePositiveContexts: [/\bfast food\b/i, /\bfast-growing\b/i, /\bfast fashion\b/i, /\bbreakfast\b/i],
+  },
+  {
+    terms: [
+      'simple',
+      'basic',
+      'standard',
+      'lightweight',
+      'small website',
+      'mini site',
+      'mvp',
+      'full-featured',
+      'all-in-one',
+      'comprehensive',
+      'complete solution',
+      'everything we need',
+      'the usual',
+      'normal features',
+      'similar to',
+      'like amazon',
+      'like airbnb',
+      'like uber',
+      'like shopify',
+      'a few pages',
+      'several features',
+      'some integrations',
+      'various',
+      'etc.',
+      'and more',
+      'and so on',
+      'stuff like that',
+      'things like that',
+    ],
+    category: 'Scope',
+    whatToDefine: 'Unbounded scope — needs an explicit list of pages, product count, and required features.',
+    question: 'How many pages and products/items do you expect at launch, and which exact features are must-haves for version 1?',
+    priority: 'high',
+    falsePositiveContexts: [/\bsimple syrup\b/i, /\bsimple to use\b/i],
+  },
+  {
+    terms: [
+      'scalable',
+      'robust',
+      'enterprise-grade',
+      'best-in-class',
+      'world-class',
+      'high-converting',
+      'seo-friendly',
+      'seo friendly',
+      'mobile-friendly',
+      'mobile friendly',
+      'responsive',
+      'future-proof',
+      'secure',
+      'reliable',
+      'high performance',
+      'optimized',
+      'ai-powered',
+      'smart',
+      'automated',
+      'personalized',
+      'customizable',
+      'flexible',
+      'dynamic',
+      'real-time',
+      'real time',
+      'modern stack',
+      'best practices',
+      'solid',
+      'clean code',
+    ],
+    category: 'Technical',
+    whatToDefine: 'Non-functional buzzword — needs measurable targets (traffic, uptime, integrations, or compliance rules).',
+    question: 'Are there specific technical or performance targets we should plan for (such as expected traffic, third-party integrations, or compliance needs)?',
+    priority: 'low',
+    falsePositiveContexts: [/\bsmartphone\b/i],
+  },
+];
+
+export const VAGUE_TERM_RULES: VagueTermRule[] = VAGUE_GROUPS.flatMap((group) =>
+  group.terms.map((term) => ({
+    term,
+    category: group.category,
+    whatToDefine: group.whatToDefine,
+    question: group.question,
+    priority: group.priority,
+    falsePositiveContexts: group.falsePositiveContexts,
+  }))
+);
+
+export interface VagueMatch {
+  term: string;
+  quote: string;
+  quoteStart: number;
+  quoteEnd: number;
+  category: RequirementCategory;
+  whatToDefine: string;
+  question: string;
+  priority: Priority;
+  confidence: number;
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Scans raw client text for subjective/vague buzzwords, recording exact offsets
+ * and filtering known false positives like "Modern Warfare".
+ */
+export function detectVagueTerms(rawText: string): VagueMatch[] {
+  const matches: VagueMatch[] = [];
+  // Sort longest phrases first so "simple to use" claims its span before "simple".
+  const sortedRules = [...VAGUE_TERM_RULES].sort((a, b) => b.term.length - a.term.length);
+
+  for (const rule of sortedRules) {
+    const escaped = escapeRegex(rule.term);
+    const startsWithWord = /^\w/.test(rule.term);
+    const endsWithWord = /\w$/.test(rule.term);
+    const pattern = new RegExp(
+      `${startsWithWord ? '\\b' : ''}${escaped}${endsWithWord ? '\\b' : ''}`,
+      'gi'
+    );
+
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(rawText)) !== null) {
+      const start = match.index;
+      const end = start + match[0].length;
+
+      // Skip if this span overlaps a longer already-captured vague phrase.
+      const overlaps = matches.some((m) => !(end <= m.quoteStart || start >= m.quoteEnd));
+      if (overlaps) continue;
+
+      // Check local context window (35 chars around match) for false positives.
+      const windowStart = Math.max(0, start - 20);
+      const windowEnd = Math.min(rawText.length, end + 20);
+      const contextSlice = rawText.slice(windowStart, windowEnd);
+
+      const isFalsePositive = rule.falsePositiveContexts?.some((re) => re.test(contextSlice));
+      if (isFalsePositive) continue;
+
+      matches.push({
+        term: rule.term,
+        quote: rawText.slice(start, end),
+        quoteStart: start,
+        quoteEnd: end,
+        category: rule.category,
+        whatToDefine: rule.whatToDefine,
+        question: rule.question,
+        priority: rule.priority,
+        confidence: 0.9,
+      });
+    }
+  }
+
+  return matches.sort((a, b) => a.quoteStart - b.quoteStart);
+}
