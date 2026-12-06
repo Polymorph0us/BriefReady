@@ -85,6 +85,10 @@ export const AnalyzeRequestSchema = z.object({
     .min(10, 'Please paste at least 10 characters of a client request.')
     .max(10000, 'Request text cannot exceed 10,000 characters.'),
   templateHint: z.string().optional(),
+  customVagueTerms: z
+    .array(z.string().trim().min(1).max(60))
+    .max(30)
+    .optional(),
 });
 
 /** Strict schema expected back from the LLM extractor before merge & quote verification. */

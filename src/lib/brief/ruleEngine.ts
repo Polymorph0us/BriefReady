@@ -5,7 +5,7 @@ import {
   RequirementCategory,
   RequirementItem,
 } from './schema';
-import { detectVagueTerms, VagueMatch } from './vagueTerms';
+import { detectVagueTerms, isNegatedPrefix, VagueMatch } from './vagueTerms';
 
 export interface ConfirmedRulePattern {
   regex: RegExp;
@@ -73,6 +73,41 @@ const CONFIRMED_PATTERNS: ConfirmedRulePattern[] = [
     regex: /\b(blog|cms|content\s+management|admin\s+panel|inventory\s+management)\b/i,
     titleBuilder: (m) => `Management feature: ${m}`,
     category: 'Feature',
+  },
+  {
+    regex: /\b(user\s+(?:login|accounts?|auth(?:entication)?)|google\s+login|oauth|sso|magic\s+link|role-?based\s+access)\b/i,
+    titleBuilder: (m) => `Authentication / access: ${m.toLowerCase()}`,
+    category: 'Technical',
+  },
+  {
+    regex: /\b(stripe|paypal|square|razorpay|apple\s+pay|subscription\s+billing|recurring\s+(?:billing|invoices?)|invoicing)\b/i,
+    titleBuilder: (m) => `Payments / billing: ${m}`,
+    category: 'Payments',
+  },
+  {
+    regex: /\b((?:api|crm|erp|webhook|zapier|xero|quickbooks|hubspot|salesforce)\s+(?:integration|sync)|webhooks?)\b/i,
+    titleBuilder: (m) => `External integration: ${m}`,
+    category: 'Technical',
+  },
+  {
+    regex: /\b(search\s+(?:and|&)\s+filter(?:ing)?|faceted\s+search|product\s+search)\b/i,
+    titleBuilder: (m) => `Search & filtering (${m.toLowerCase()})`,
+    category: 'Feature',
+  },
+  {
+    regex: /\b(email\s+notifications?|sms\s+(?:alerts?|reminders?|notifications?)|push\s+notifications?)\b/i,
+    titleBuilder: (m) => `Notifications: ${m.toLowerCase()}`,
+    category: 'Feature',
+  },
+  {
+    regex: /\b((?:csv|pdf|excel)\s+export|export\s+(?:to|as)\s+(?:csv|pdf)|reporting\s+module)\b/i,
+    titleBuilder: (m) => `Export / reporting: ${m}`,
+    category: 'Feature',
+  },
+  {
+    regex: /\b(multi-?language|localization|i18n)\b/i,
+    titleBuilder: () => 'Multi-language / localization support',
+    category: 'Technical',
   },
 ];
 
@@ -166,6 +201,15 @@ export function inferProjectTitle(rawText: string): string {
   if (lower.includes('e-commerce') || lower.includes('ecommerce') || lower.includes('online store'))
     return 'E-Commerce Website Brief';
   if (lower.includes('portal') || lower.includes('dashboard')) return 'Web Portal Project Brief';
+
+  const forMatch =
+    /\bfor\s+(?:our|the|a)\s+([a-z0-9][a-z0-9\s&-]{2,32}?)(?=\s+(?:business|company|firm|studio|team|agency|to|that|which|where|with)\b|[.,!?\n]|$)/i.exec(
+      rawText
+    );
+  if (forMatch?.[1]) {
+    const subject = forMatch[1].trim().replace(/\b\w/g, (c) => c.toUpperCase());
+    return `${subject} Project Brief`;
+  }
   return 'Client Project Brief';
 }
 
@@ -185,7 +229,7 @@ export function extractConfirmedByRules(rawText: string): RequirementItem[] {
       const quoteStart = match.index;
       const quoteEnd = quoteStart + match[0].length;
       const overlaps = usedSpans.some((s) => !(quoteEnd <= s.start || quoteStart >= s.end));
-      if (overlaps) continue;
+      if (overlaps || isNegatedPrefix(rawText, quoteStart)) continue;
 
       matchNum += 1;
       usedSpans.push({ start: quoteStart, end: quoteEnd });
@@ -203,6 +247,34 @@ export function extractConfirmedByRules(rawText: string): RequirementItem[] {
       });
     }
   });
+
+  // Deterministic verb-object extractor for concrete clauses free of vague terms
+  const verbObjectRegex =
+    /\b(?:allow\s+(?:users|customers|clients|admins)\s+to|integrate\s+with)\s+([^.,;!?\n]{4,55})/gi;
+  let voMatch: RegExpExecArray | null;
+  let voIdx = 0;
+  while ((voMatch = verbObjectRegex.exec(rawText)) !== null) {
+    const quoteStart = voMatch.index;
+    const quoteEnd = quoteStart + voMatch[0].length;
+    const overlaps = usedSpans.some((s) => !(quoteEnd <= s.start || quoteStart >= s.end));
+    if (overlaps || isNegatedPrefix(rawText, quoteStart)) continue;
+
+    const exactQuote = rawText.slice(quoteStart, quoteEnd).trim();
+    if (detectVagueTerms(exactQuote).length > 0) continue;
+
+    voIdx += 1;
+    usedSpans.push({ start: quoteStart, end: quoteStart + exactQuote.length });
+    items.push({
+      id: `conf-vo-${voIdx}`,
+      title: `Capability: ${exactQuote}`,
+      status: 'confirmed',
+      category: 'Feature',
+      quote: exactQuote,
+      quoteStart,
+      quoteEnd: quoteStart + exactQuote.length,
+      confidence: 0.9,
+    });
+  }
 
   return items;
 }
@@ -271,11 +343,14 @@ export function vagueMatchToRequirement(match: VagueMatch, idx: number): Require
   };
 }
 
-export function extractUnclearByRules(rawText: string): {
+export function extractUnclearByRules(
+  rawText: string,
+  customVagueTerms?: string[]
+): {
   items: RequirementItem[];
   buzzwordsCaught: number;
 } {
-  const vagueMatches = detectVagueTerms(rawText);
+  const vagueMatches = detectVagueTerms(rawText, customVagueTerms);
   const items = vagueMatches.map((m, idx) => vagueMatchToRequirement(m, idx));
 
   // Also flag tentative / conditional scope phrases ("if possible", "maybe", "thinking about")
@@ -329,6 +404,59 @@ export function extractMissingByRules(rawText: string, templateHint?: string): R
   return missing;
 }
 
+export function detectConflictsByRules(
+  rawText: string,
+  confirmedItems: RequirementItem[]
+): RequirementItem[] {
+  const conflicts: RequirementItem[] = [];
+  const highComplexity =
+    confirmedItems.length >= 4 ||
+    /\b(marketplace|multi-?vendor|custom\s+erp|mobile\s+app|ios\s+and\s+android|real-?time\s+sync)\b/i.test(
+      rawText
+    );
+  const tightBudgetMatch = /\$\s?([1-9]\d{1,2})\b/.exec(rawText);
+  const tightTimelineMatch =
+    /\b(24\s*hours?|48\s*hours?|[1-3]\s+days?|this\s+week|tomorrow|yesterday)\b/i.exec(rawText);
+
+  if (highComplexity && tightBudgetMatch) {
+    const start = tightBudgetMatch.index;
+    const quote = tightBudgetMatch[0];
+    conflicts.push({
+      id: 'conflict-budget-scope',
+      title: 'Scope vs. budget feasibility conflict',
+      status: 'unclear',
+      category: 'Scope',
+      quote,
+      quoteStart: start,
+      quoteEnd: start + quote.length,
+      reason: `Multi-feature or complex scope combined with a ${quote} budget constraint requires phased prioritization.`,
+      question: `Given the ${quote} budget, which core features are must-haves for v1 and which can wait for phase 2?`,
+      confidence: 0.9,
+      priority: 'high',
+    });
+  }
+
+  if (highComplexity && tightTimelineMatch) {
+    const start = tightTimelineMatch.index;
+    const quote = tightTimelineMatch[0];
+    conflicts.push({
+      id: 'conflict-timeline-scope',
+      title: 'Scope vs. timeline feasibility conflict',
+      status: 'unclear',
+      category: 'Timeline',
+      quote,
+      quoteStart: start,
+      quoteEnd: start + quote.length,
+      reason: `Complex feature set paired with a "${quote}" delivery expectation requires explicit MVP cuts.`,
+      question: `To hit "${quote}", would you like to launch a stripped-down v1 first and schedule full features in a follow-up sprint?`,
+      confidence: 0.9,
+      priority: 'high',
+    });
+  }
+
+  return conflicts;
+}
+
 export function buildDeliverablesFromConfirmed(items: RequirementItem[]): DeliverableItem[] {
   return items
     .filter((item) => item.status === 'confirmed')
@@ -342,9 +470,19 @@ export function buildDeliverablesFromConfirmed(items: RequirementItem[]): Delive
     }));
 }
 
+const QUESTION_TOPIC_GROUPS: Array<{ topic: string; regex: RegExp }> = [
+  { topic: 'payment', regex: /\b(payment|stripe|paypal|checkout|gateway)\b/i },
+  { topic: 'delivery', regex: /\b(delivery|shipping|pickup|radius|zip)\b/i },
+  { topic: 'timeline', regex: /\b(launch\s+date|target\s+date|deadline|milestone)\b/i },
+  { topic: 'budget', regex: /\b(budget|retainer|cost|pricing)\b/i },
+  { topic: 'auth', regex: /\b(login|account|auth|oauth|role|permission)\b/i },
+  { topic: 'content', regex: /\b(photos|photography|copywriting|brand\s+assets|text\s+copy)\b/i },
+];
+
 export function buildQuestionsFromItems(items: RequirementItem[]): QuestionItem[] {
   const priorityOrder: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
   const seenQuestions = new Set<string>();
+  const seenMissingTopics = new Set<string>();
   const questions: QuestionItem[] = [];
 
   const candidates = items
@@ -354,6 +492,15 @@ export function buildQuestionsFromItems(items: RequirementItem[]): QuestionItem[
   for (const item of candidates) {
     const normalized = (item.question ?? '').trim().toLowerCase();
     if (!normalized || seenQuestions.has(normalized)) continue;
+
+    if (item.status === 'missing') {
+      const matchedTopic = QUESTION_TOPIC_GROUPS.find((g) => g.regex.test(normalized))?.topic;
+      if (matchedTopic) {
+        if (seenMissingTopics.has(matchedTopic)) continue;
+        seenMissingTopics.add(matchedTopic);
+      }
+    }
+
     seenQuestions.add(normalized);
 
     questions.push({

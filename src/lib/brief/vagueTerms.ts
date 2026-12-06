@@ -223,14 +223,40 @@ function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const NEGATION_PREFIX_REGEX =
+  /\b(?:not|no|never|don't|do\s+not|doesn't|does\s+not|won't|will\s+not|avoid|without|instead\s+of|unlike|rather\s+than)\b[^.!?;,\n]{0,22}$/i;
+
+/**
+ * Returns true when a match is immediately preceded by a negation/exclusion phrase
+ * within the same clause (e.g., "we do NOT want a modern theme").
+ */
+export function isNegatedPrefix(rawText: string, matchStart: number): boolean {
+  const prefixStart = Math.max(0, matchStart - 36);
+  const prefix = rawText.slice(prefixStart, matchStart);
+  return NEGATION_PREFIX_REGEX.test(prefix);
+}
+
 /**
  * Scans raw client text for subjective/vague buzzwords, recording exact offsets
- * and filtering known false positives like "Modern Warfare".
+ * and filtering known false positives (e.g., "Modern Warfare") and negated phrases.
  */
-export function detectVagueTerms(rawText: string): VagueMatch[] {
+export function detectVagueTerms(rawText: string, customTerms?: string[]): VagueMatch[] {
   const matches: VagueMatch[] = [];
+  const customRules: VagueTermRule[] = (customTerms ?? [])
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2)
+    .map((term) => ({
+      term,
+      category: 'Scope',
+      whatToDefine: 'Custom flagged term — needs explicit quantitative scope or acceptance criteria.',
+      question: `Could you define what "${term}" means concretely for this project?`,
+      priority: 'medium',
+    }));
+
   // Sort longest phrases first so "simple to use" claims its span before "simple".
-  const sortedRules = [...VAGUE_TERM_RULES].sort((a, b) => b.term.length - a.term.length);
+  const sortedRules = [...VAGUE_TERM_RULES, ...customRules].sort(
+    (a, b) => b.term.length - a.term.length
+  );
 
   for (const rule of sortedRules) {
     const escaped = escapeRegex(rule.term);
@@ -249,6 +275,8 @@ export function detectVagueTerms(rawText: string): VagueMatch[] {
       // Skip if this span overlaps a longer already-captured vague phrase.
       const overlaps = matches.some((m) => !(end <= m.quoteStart || start >= m.quoteEnd));
       if (overlaps) continue;
+
+      if (isNegatedPrefix(rawText, start)) continue;
 
       // Check local context window (35 chars around match) for false positives.
       const windowStart = Math.max(0, start - 20);

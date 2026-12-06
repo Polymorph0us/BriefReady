@@ -7,6 +7,7 @@ import {
 import {
   buildDeliverablesFromConfirmed,
   buildQuestionsFromItems,
+  detectConflictsByRules,
   extractConfirmedByRules,
   extractMissingByRules,
   extractUnclearByRules,
@@ -14,18 +15,58 @@ import {
   inferProjectTitle,
 } from './ruleEngine';
 
+function normalizeQuotesAndSpaces(value: string): string {
+  return value
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\s+/g, ' ');
+}
+
 function findExactQuoteSpan(
   rawText: string,
-  quote: string | undefined
+  quote: string | undefined,
+  claimedSpans: Array<{ start: number; end: number }> = []
 ): { start: number; end: number; exact: string } | null {
   if (!quote || quote.trim().length === 0) return null;
-  const idx = rawText.indexOf(quote);
-  if (idx === -1) return null;
-  return {
-    start: idx,
-    end: idx + quote.length,
-    exact: rawText.slice(idx, idx + quote.length),
-  };
+
+  // 1. Exact substring search, preferring an unclaimed occurrence when duplicates exist.
+  let searchFrom = 0;
+  let firstMatchIdx = -1;
+  while (searchFrom <= rawText.length - quote.length) {
+    const idx = rawText.indexOf(quote, searchFrom);
+    if (idx === -1) break;
+    if (firstMatchIdx === -1) firstMatchIdx = idx;
+    const end = idx + quote.length;
+    const overlaps = claimedSpans.some((s) => !(end <= s.start || idx >= s.end));
+    if (!overlaps) {
+      return { start: idx, end, exact: rawText.slice(idx, end) };
+    }
+    searchFrom = idx + 1;
+  }
+
+  if (firstMatchIdx !== -1) {
+    return {
+      start: firstMatchIdx,
+      end: firstMatchIdx + quote.length,
+      exact: rawText.slice(firstMatchIdx, firstMatchIdx + quote.length),
+    };
+  }
+
+  // 2. Fallback: normalize smart quotes / curly apostrophes while still slicing rawText verbatim.
+  const normRaw = normalizeQuotesAndSpaces(rawText);
+  const normQuote = normalizeQuotesAndSpaces(quote.trim());
+  if (normRaw.length === rawText.length) {
+    const normIdx = normRaw.indexOf(normQuote);
+    if (normIdx !== -1) {
+      return {
+        start: normIdx,
+        end: normIdx + normQuote.length,
+        exact: rawText.slice(normIdx, normIdx + normQuote.length),
+      };
+    }
+  }
+
+  return null;
 }
 
 /**
@@ -36,21 +77,24 @@ function findExactQuoteSpan(
 export function mergeAndVerifyBrief(params: {
   rawText: string;
   templateHint?: string;
+  customVagueTerms?: string[];
   llmExtraction?: LLMExtraction | null;
   warnings?: string[];
 }): BriefAnalysis {
-  const { rawText, templateHint, llmExtraction } = params;
+  const { rawText, templateHint, customVagueTerms, llmExtraction } = params;
   const warnings = [...(params.warnings ?? [])];
 
-  const ruleUnclear = extractUnclearByRules(rawText);
+  const ruleUnclear = extractUnclearByRules(rawText, customVagueTerms);
   const items: RequirementItem[] = [];
+  const claimedSpans: Array<{ start: number; end: number }> = [];
   let demotedQuotes = 0;
 
   if (llmExtraction) {
     // 1. Verify every LLM Confirmed item against rawText verbatim.
     llmExtraction.confirmed.forEach((entry, idx) => {
-      const span = findExactQuoteSpan(rawText, entry.quote);
+      const span = findExactQuoteSpan(rawText, entry.quote, claimedSpans);
       if (span) {
+        claimedSpans.push({ start: span.start, end: span.end });
         items.push({
           id: `conf-llm-${idx + 1}`,
           title: entry.title,
@@ -176,6 +220,12 @@ export function mergeAndVerifyBrief(params: {
     warnings.push(
       `${demotedQuotes} item(s) lacked an exact verbatim quote in the source text and were automatically demoted to Unclear.`
     );
+  }
+
+  const confirmedForConflicts = items.filter((i) => i.status === 'confirmed');
+  const conflicts = detectConflictsByRules(rawText, confirmedForConflicts);
+  for (const conflict of conflicts) {
+    items.push(conflict);
   }
 
   const deliverables = buildDeliverablesFromConfirmed(items);

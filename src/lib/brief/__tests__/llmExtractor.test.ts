@@ -2,15 +2,20 @@ import { extractWithLLM } from '../llmExtractor';
 
 describe('extractWithLLM resilience & prompt isolation', () => {
   const originalKey = process.env.OPENAI_API_KEY;
+  const originalBaseUrl = process.env.OPENAI_BASE_URL;
+  const originalModel = process.env.LLM_MODEL;
   const originalFetch = global.fetch;
 
   afterEach(() => {
     global.fetch = originalFetch;
-    if (originalKey !== undefined) {
-      process.env.OPENAI_API_KEY = originalKey;
-    } else {
-      delete process.env.OPENAI_API_KEY;
-    }
+    if (originalKey !== undefined) process.env.OPENAI_API_KEY = originalKey;
+    else delete process.env.OPENAI_API_KEY;
+
+    if (originalBaseUrl !== undefined) process.env.OPENAI_BASE_URL = originalBaseUrl;
+    else delete process.env.OPENAI_BASE_URL;
+
+    if (originalModel !== undefined) process.env.LLM_MODEL = originalModel;
+    else delete process.env.LLM_MODEL;
   });
 
   test('returns local-rules fallback warning when OPENAI_API_KEY is missing', async () => {
@@ -60,5 +65,22 @@ describe('extractWithLLM resilience & prompt isolation', () => {
     const res = await extractWithLLM('Build a booking portal.');
     expect(res.extraction).toBeNull();
     expect(res.warning).toContain('timed out');
+  });
+
+  test('respects custom OPENAI_BASE_URL and LLM_MODEL env vars', async () => {
+    process.env.OPENAI_API_KEY = 'test-key';
+    process.env.OPENAI_BASE_URL = 'https://api.groq.com/openai/v1/';
+    process.env.LLM_MODEL = 'llama-3.3-70b-versatile';
+
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+    });
+    global.fetch = mockFetch as unknown as typeof fetch;
+
+    await extractWithLLM('Build a booking portal.');
+    expect(mockFetch.mock.calls[0][0]).toBe('https://api.groq.com/openai/v1/chat/completions');
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.model).toBe('llama-3.3-70b-versatile');
   });
 });

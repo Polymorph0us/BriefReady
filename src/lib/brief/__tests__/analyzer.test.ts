@@ -94,7 +94,7 @@ describe('BriefReady analyzer pipeline', () => {
   });
 
   test('never promotes unparsed vague sentences to Confirmed in local-rules mode', () => {
-    const rawText = 'We need a modern, simple invoicing tool built ASAP for our agency.';
+    const rawText = 'We need a modern, simple custom solution built ASAP for our agency.';
     const result = mergeAndVerifyBrief({ rawText });
     const confirmed = result.items.filter((i) => i.status === 'confirmed');
     const unclear = result.items.filter((i) => i.status === 'unclear');
@@ -135,5 +135,74 @@ describe('BriefReady analyzer pipeline', () => {
     expect(missingCategories).toEqual(
       expect.arrayContaining(['Payments', 'Fulfillment', 'Timeline'])
     );
+  });
+
+  test('ignores negated vague terms and negated confirmed patterns', () => {
+    const rawText =
+      'We do not want a modern theme, and this is not an e-commerce website. We need Stripe and CSV export.';
+    const result = mergeAndVerifyBrief({ rawText });
+
+    const confirmedQuotes = result.items
+      .filter((i) => i.status === 'confirmed')
+      .map((i) => i.quote?.toLowerCase());
+    const unclearQuotes = result.items
+      .filter((i) => i.status === 'unclear')
+      .map((i) => i.quote?.toLowerCase());
+
+    expect(unclearQuotes).not.toContain('modern');
+    expect(confirmedQuotes).not.toContain('e-commerce website');
+    expect(confirmedQuotes).toEqual(expect.arrayContaining(['stripe', 'csv export']));
+  });
+
+  test('extracts concrete verb-object clauses and infers domain project title', () => {
+    const rawText =
+      'Build a tool for our dental clinic to allow users to export monthly invoices.';
+    const result = mergeAndVerifyBrief({ rawText });
+
+    expect(result.projectTitle).toBe('Dental Clinic Project Brief');
+    expect(
+      result.items.some(
+        (i) => i.status === 'confirmed' && i.quote?.includes('allow users to export monthly invoices')
+      )
+    ).toBe(true);
+  });
+
+  test('flags budget and timeline feasibility conflicts on complex scope', () => {
+    const rawText =
+      'We need a multi-vendor marketplace with a mobile app and real-time sync for $500 in 3 days.';
+    const result = mergeAndVerifyBrief({ rawText });
+
+    const conflictIds = result.items.map((i) => i.id);
+    expect(conflictIds).toEqual(
+      expect.arrayContaining(['conflict-budget-scope', 'conflict-timeline-scope'])
+    );
+  });
+
+  test('supports customVagueTerms and smart-quote normalization in verbatim verification', () => {
+    const rawText = "We need a pixel-perfect site where customers can view the team's menu.";
+    const result = mergeAndVerifyBrief({
+      rawText,
+      customVagueTerms: ['pixel-perfect'],
+      llmExtraction: {
+        projectTitle: 'Menu Site',
+        clientSummary: 'Summary',
+        confirmed: [
+          {
+            title: 'Team menu',
+            category: 'Feature',
+            quote: 'view the team’s menu', // curly apostrophe normalized back to rawText
+          },
+        ],
+        unclear: [],
+        missing: [],
+      },
+    });
+
+    expect(result.items.some((i) => i.status === 'confirmed')).toBe(true);
+    expect(
+      result.items.some(
+        (i) => i.status === 'unclear' && i.quote?.toLowerCase() === 'pixel-perfect'
+      )
+    ).toBe(true);
   });
 });
