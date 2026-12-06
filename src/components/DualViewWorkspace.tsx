@@ -186,7 +186,7 @@ export function DualViewWorkspace() {
       <div className="print-full grid gap-5 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <div className="lg:sticky lg:top-20">
-            <RawTextViewer />
+            <RawTextViewer key={currentBrief.id} />
           </div>
         </div>
 

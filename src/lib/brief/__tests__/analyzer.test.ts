@@ -92,4 +92,48 @@ describe('BriefReady analyzer pipeline', () => {
     expect(AnalyzeRequestSchema.safeParse({ rawText: 'a'.repeat(10001) }).success).toBe(false);
     expect(AnalyzeRequestSchema.safeParse({ rawText: 'Build an online store for our bakery.' }).success).toBe(true);
   });
+
+  test('never promotes unparsed vague sentences to Confirmed in local-rules mode', () => {
+    const rawText = 'We need a modern, simple invoicing tool built ASAP for our agency.';
+    const result = mergeAndVerifyBrief({ rawText });
+    const confirmed = result.items.filter((i) => i.status === 'confirmed');
+    const unclear = result.items.filter((i) => i.status === 'unclear');
+
+    expect(confirmed).toHaveLength(0);
+    expect(unclear.length).toBeGreaterThanOrEqual(3);
+  });
+
+  test('extracts multiple matches of the same confirmed pattern', () => {
+    const rawText = 'We need a blog and an admin panel with inventory management.';
+    const result = mergeAndVerifyBrief({ rawText });
+    const confirmedQuotes = result.items
+      .filter((i) => i.status === 'confirmed')
+      .map((i) => i.quote?.toLowerCase());
+
+    expect(confirmedQuotes).toEqual(
+      expect.arrayContaining(['blog', 'admin panel', 'inventory management'])
+    );
+  });
+
+  test('preserves deterministic missing checks and templateHint in hybrid-llm mode', () => {
+    const rawText = 'Customers can view our menu and order fresh sourdough online.';
+    const result = mergeAndVerifyBrief({
+      rawText,
+      templateHint: 'ecommerce',
+      llmExtraction: {
+        projectTitle: 'Bakery Site',
+        clientSummary: 'Summary',
+        confirmed: [{ title: 'Menu display', category: 'Feature', quote: 'view our menu' }],
+        unclear: [],
+        missing: [],
+      },
+    });
+
+    const missingCategories = result.items
+      .filter((i) => i.status === 'missing')
+      .map((i) => i.category);
+    expect(missingCategories).toEqual(
+      expect.arrayContaining(['Payments', 'Fulfillment', 'Timeline'])
+    );
+  });
 });

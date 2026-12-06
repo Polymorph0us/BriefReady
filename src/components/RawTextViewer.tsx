@@ -78,11 +78,6 @@ export function RawTextViewer() {
   const markRefs = useRef<Record<string, HTMLElement | null>>({});
 
   useEffect(() => {
-    setDraftText(currentBrief?.rawText ?? '');
-    setIsEditingRaw(false);
-  }, [currentBrief?.id, currentBrief?.rawText]);
-
-  useEffect(() => {
     if (activeHighlightId && markRefs.current[activeHighlightId]) {
       markRefs.current[activeHighlightId]?.scrollIntoView({
         behavior: 'smooth',

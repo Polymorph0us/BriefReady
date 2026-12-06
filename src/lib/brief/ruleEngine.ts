@@ -174,56 +174,85 @@ export function extractConfirmedByRules(rawText: string): RequirementItem[] {
   const usedSpans: Array<{ start: number; end: number }> = [];
 
   CONFIRMED_PATTERNS.forEach((pattern, index) => {
-    const match = pattern.regex.exec(rawText);
-    if (!match || match.index === undefined) return;
+    const flags = pattern.regex.flags.includes('g')
+      ? pattern.regex.flags
+      : `${pattern.regex.flags}g`;
+    const globalRegex = new RegExp(pattern.regex.source, flags);
+    let match: RegExpExecArray | null;
+    let matchNum = 0;
 
-    const quoteStart = match.index;
-    const quoteEnd = quoteStart + match[0].length;
-    const overlaps = usedSpans.some((s) => !(quoteEnd <= s.start || quoteStart >= s.end));
-    if (overlaps) return;
+    while ((match = globalRegex.exec(rawText)) !== null) {
+      const quoteStart = match.index;
+      const quoteEnd = quoteStart + match[0].length;
+      const overlaps = usedSpans.some((s) => !(quoteEnd <= s.start || quoteStart >= s.end));
+      if (overlaps) continue;
 
-    usedSpans.push({ start: quoteStart, end: quoteEnd });
-    const exactQuote = rawText.slice(quoteStart, quoteEnd);
+      matchNum += 1;
+      usedSpans.push({ start: quoteStart, end: quoteEnd });
+      const exactQuote = rawText.slice(quoteStart, quoteEnd);
 
-    items.push({
-      id: `conf-rule-${index + 1}`,
-      title: pattern.titleBuilder(exactQuote),
-      status: 'confirmed',
-      category: pattern.category,
-      quote: exactQuote,
-      quoteStart,
-      quoteEnd,
-      confidence: 1,
-    });
+      items.push({
+        id: `conf-rule-${index + 1}-${matchNum}`,
+        title: pattern.titleBuilder(exactQuote),
+        status: 'confirmed',
+        category: pattern.category,
+        quote: exactQuote,
+        quoteStart,
+        quoteEnd,
+        confidence: 1,
+      });
+    }
   });
 
-  // Fallback sentence-level extraction for explicit "want/need/must" concrete clauses if few matched
-  if (items.length === 0) {
-    const sentences = rawText
-      .split(/(?<=[.!?])\s+/)
-      .map((s) => s.trim())
-      .filter((s) => s.length >= 12 && s.length <= 160);
+  return items;
+}
 
-    for (const sentence of sentences.slice(0, 3)) {
-      const idx = rawText.indexOf(sentence);
-      if (idx === -1) continue;
-      // Avoid pure fluff sentences without concrete nouns/verbs
-      if (/\b(want|need|must|include|should|build|create|display|support)\b/i.test(sentence)) {
-        items.push({
-          id: `conf-clause-${items.length + 1}`,
-          title: sentence.replace(/[.!?]+$/, ''),
-          status: 'confirmed',
-          category: 'General',
-          quote: sentence,
-          quoteStart: idx,
-          quoteEnd: idx + sentence.length,
-          confidence: 0.75,
-        });
-      }
+/**
+ * Routes requirement-sounding sentences that were not matched by explicit
+ * confirmed patterns into Unclear (never Confirmed) to enforce Zero Silent Assumptions.
+ */
+export function extractUnparsedRequirementClausesAsUnclear(
+  rawText: string,
+  confirmedItems: RequirementItem[],
+  existingUnclear: RequirementItem[]
+): RequirementItem[] {
+  if (confirmedItems.length > 0) return [];
+
+  const clauses: RequirementItem[] = [];
+  const sentences = rawText
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 12 && s.length <= 180);
+
+  for (const sentence of sentences.slice(0, 3)) {
+    const idx = rawText.indexOf(sentence);
+    if (idx === -1) continue;
+    const end = idx + sentence.length;
+
+    const overlapsUnclear = existingUnclear.some(
+      (i) => i.quoteStart !== undefined && i.quoteEnd !== undefined && !(end <= i.quoteStart || idx >= i.quoteEnd)
+    );
+    if (overlapsUnclear) continue;
+
+    if (/\b(want|need|must|include|should|build|create|display|support)\b/i.test(sentence)) {
+      const cleanSentence = sentence.replace(/[.!?]+$/, '');
+      clauses.push({
+        id: `unclear-clause-${clauses.length + 1}`,
+        title: `Needs scope verification: ${cleanSentence}`,
+        status: 'unclear',
+        category: 'General',
+        quote: sentence,
+        quoteStart: idx,
+        quoteEnd: end,
+        reason: 'Needs manual scope verification — no explicit deliverable pattern matched with certainty.',
+        question: `Could you clarify the exact deliverables and acceptance criteria for: "${cleanSentence}"?`,
+        confidence: 0.5,
+        priority: 'medium',
+      });
     }
   }
 
-  return items;
+  return clauses;
 }
 
 export function vagueMatchToRequirement(match: VagueMatch, idx: number): RequirementItem {
@@ -305,6 +334,7 @@ export function buildDeliverablesFromConfirmed(items: RequirementItem[]): Delive
     .filter((item) => item.status === 'confirmed')
     .map((item, idx) => ({
       id: `deliv-${idx + 1}`,
+      sourceItemId: item.id,
       title: item.title,
       category: item.category,
       sourceQuote: item.quote,
@@ -328,6 +358,7 @@ export function buildQuestionsFromItems(items: RequirementItem[]): QuestionItem[
 
     questions.push({
       id: `q-${questions.length + 1}`,
+      sourceItemId: item.id,
       question: item.question!.trim(),
       priority: item.priority ?? 'medium',
       sourceType: item.status === 'unclear' ? 'unclear' : 'missing',

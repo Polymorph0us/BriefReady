@@ -170,10 +170,58 @@ export const useBriefStore = create<BriefState>()(
       updateItem: (id, patch) =>
         set((state) => {
           if (!state.currentBrief) return state;
+          const prevTarget = state.currentBrief.items.find((i) => i.id === id);
           const items = state.currentBrief.items.map((item) =>
             item.id === id ? { ...item, ...patch, edited: true } : item
           );
-          const updated = recomputeStats({ ...state.currentBrief, items });
+          const updatedTarget = items.find((i) => i.id === id);
+
+          const deliverables = state.currentBrief.deliverables.map((d) => {
+            const matches = d.sourceItemId === id || (prevTarget && d.title === prevTarget.title);
+            if (!matches || !updatedTarget) return d;
+            return {
+              ...d,
+              sourceItemId: id,
+              title: updatedTarget.title,
+              category: updatedTarget.category,
+            };
+          });
+
+          let questions = state.currentBrief.questions;
+          if (updatedTarget && updatedTarget.status !== 'confirmed') {
+            const hasLinkedQ = questions.some((q) => q.sourceItemId === id);
+            if (updatedTarget.question) {
+              if (hasLinkedQ) {
+                questions = questions.map((q) =>
+                  q.sourceItemId === id
+                    ? { ...q, question: updatedTarget.question!, sourceType: updatedTarget.status as 'unclear' | 'missing' }
+                    : q
+                );
+              } else if (patch.question !== undefined) {
+                questions = [
+                  ...questions,
+                  {
+                    id: `q-${Date.now()}`,
+                    sourceItemId: id,
+                    question: updatedTarget.question,
+                    priority: updatedTarget.priority ?? 'medium',
+                    sourceType: updatedTarget.status as 'unclear' | 'missing',
+                    relatedTerm: updatedTarget.quote ?? updatedTarget.title,
+                    included: true,
+                  },
+                ];
+              }
+            } else if (hasLinkedQ) {
+              questions = questions.filter((q) => q.sourceItemId !== id);
+            }
+          }
+
+          const updated = recomputeStats({
+            ...state.currentBrief,
+            items,
+            deliverables,
+            questions,
+          });
           return {
             currentBrief: updated,
             history: syncHistory(state.history, updated),
@@ -193,9 +241,11 @@ export const useBriefStore = create<BriefState>()(
           );
 
           let deliverables = [...state.currentBrief.deliverables];
-          if (nextStatus === 'confirmed' && !deliverables.some((d) => d.title === target.title)) {
+          const hasDeliv = deliverables.some((d) => d.sourceItemId === id || d.title === target.title);
+          if (nextStatus === 'confirmed' && !hasDeliv) {
             const newDeliv: DeliverableItem = {
               id: `deliv-${Date.now()}`,
+              sourceItemId: id,
               title: target.title,
               category: target.category,
               sourceQuote: target.quote,
@@ -203,13 +253,36 @@ export const useBriefStore = create<BriefState>()(
             };
             deliverables = [...deliverables, newDeliv];
           } else if (nextStatus !== 'confirmed') {
-            deliverables = deliverables.filter((d) => d.title !== target.title);
+            deliverables = deliverables.filter((d) => d.sourceItemId !== id && d.title !== target.title);
+          }
+
+          let questions = [...state.currentBrief.questions];
+          if (nextStatus === 'confirmed') {
+            questions = questions.filter((q) => q.sourceItemId !== id);
+          } else if (target.question) {
+            const hasQ = questions.some((q) => q.sourceItemId === id);
+            if (!hasQ) {
+              questions.push({
+                id: `q-${Date.now()}`,
+                sourceItemId: id,
+                question: target.question,
+                priority: target.priority ?? 'medium',
+                sourceType: nextStatus,
+                relatedTerm: target.quote ?? target.title,
+                included: true,
+              });
+            } else {
+              questions = questions.map((q) =>
+                q.sourceItemId === id ? { ...q, sourceType: nextStatus } : q
+              );
+            }
           }
 
           const updated = recomputeStats({
             ...state.currentBrief,
             items,
             deliverables,
+            questions,
           });
           return {
             currentBrief: updated,
@@ -222,27 +295,42 @@ export const useBriefStore = create<BriefState>()(
           if (!state.currentBrief) return state;
           const raw = state.currentBrief.rawText;
           const exactIdx = input.quote ? raw.indexOf(input.quote) : -1;
+          const hasValidQuote = exactIdx >= 0 && Boolean(input.quote);
+          const demoted = input.status === 'confirmed' && !hasValidQuote;
+          const effectiveStatus: RequirementStatus = demoted ? 'unclear' : input.status;
+          const newId = `custom-${Date.now()}`;
+
           const newItem: RequirementItem = {
-            id: `custom-${Date.now()}`,
+            id: newId,
             title: input.title,
-            status: input.status,
+            status: effectiveStatus,
             category: input.category,
             quote: input.quote || undefined,
-            quoteStart: exactIdx >= 0 ? exactIdx : undefined,
-            quoteEnd: exactIdx >= 0 && input.quote ? exactIdx + input.quote.length : undefined,
-            reason: input.reason || undefined,
-            question: input.question || undefined,
-            priority: input.priority ?? 'medium',
+            quoteStart: hasValidQuote ? exactIdx : undefined,
+            quoteEnd: hasValidQuote && input.quote ? exactIdx + input.quote.length : undefined,
+            reason:
+              input.reason ||
+              (demoted
+                ? 'Demoted from Confirmed: quote did not match the original client text verbatim.'
+                : undefined),
+            question:
+              input.question ||
+              (demoted
+                ? `Could you confirm whether "${input.title}" is required in this release?`
+                : undefined),
+            priority: input.priority ?? (demoted ? 'high' : 'medium'),
             edited: true,
+            demotedFromConfirmed: demoted || undefined,
           };
 
           const items = [...state.currentBrief.items, newItem];
           let deliverables = state.currentBrief.deliverables;
-          if (input.status === 'confirmed') {
+          if (effectiveStatus === 'confirmed') {
             deliverables = [
               ...deliverables,
               {
                 id: `deliv-${Date.now()}`,
+                sourceItemId: newId,
                 title: input.title,
                 category: input.category,
                 sourceQuote: input.quote,
@@ -252,12 +340,13 @@ export const useBriefStore = create<BriefState>()(
           }
 
           let questions = state.currentBrief.questions;
-          if ((input.status === 'unclear' || input.status === 'missing') && input.question) {
+          if ((effectiveStatus === 'unclear' || effectiveStatus === 'missing') && newItem.question) {
             const newQ: QuestionItem = {
               id: `q-${Date.now()}`,
-              question: input.question,
-              priority: input.priority ?? 'medium',
-              sourceType: input.status,
+              sourceItemId: newId,
+              question: newItem.question,
+              priority: newItem.priority ?? 'medium',
+              sourceType: effectiveStatus,
               relatedTerm: input.quote ?? input.title,
               included: true,
             };
@@ -281,13 +370,15 @@ export const useBriefStore = create<BriefState>()(
           if (!state.currentBrief) return state;
           const target = state.currentBrief.items.find((i) => i.id === id);
           const items = state.currentBrief.items.filter((i) => i.id !== id);
-          const deliverables = target
-            ? state.currentBrief.deliverables.filter((d) => d.title !== target.title)
-            : state.currentBrief.deliverables;
+          const deliverables = state.currentBrief.deliverables.filter(
+            (d) => d.sourceItemId !== id && (!target || d.title !== target.title)
+          );
+          const questions = state.currentBrief.questions.filter((q) => q.sourceItemId !== id);
           const updated = recomputeStats({
             ...state.currentBrief,
             items,
             deliverables,
+            questions,
           });
           return {
             currentBrief: updated,

@@ -10,6 +10,7 @@ import {
   extractConfirmedByRules,
   extractMissingByRules,
   extractUnclearByRules,
+  extractUnparsedRequirementClausesAsUnclear,
   inferProjectTitle,
 } from './ruleEngine';
 
@@ -112,7 +113,7 @@ export function mergeAndVerifyBrief(params: {
       }
     }
 
-    // 4. Add LLM missing items.
+    // 4. Add LLM missing items, then merge non-overlapping deterministic missing checks (preserving templateHint).
     llmExtraction.missing.forEach((entry, idx) => {
       items.push({
         id: `missing-llm-${idx + 1}`,
@@ -124,6 +125,16 @@ export function mergeAndVerifyBrief(params: {
         priority: entry.priority,
       });
     });
+
+    const ruleMissing = extractMissingByRules(rawText, templateHint);
+    const existingMissingCategories = new Set(
+      items.filter((i) => i.status === 'missing').map((i) => i.category)
+    );
+    for (const ruleItem of ruleMissing) {
+      if (!existingMissingCategories.has(ruleItem.category)) {
+        items.push(ruleItem);
+      }
+    }
   } else {
     // Pure local rule engine mode
     const ruleConfirmed = extractConfirmedByRules(rawText);
@@ -151,7 +162,14 @@ export function mergeAndVerifyBrief(params: {
       }
     }
 
-    items.push(...ruleUnclear.items, ...ruleMissing);
+    const confirmedItems = items.filter((i) => i.status === 'confirmed');
+    const unparsedClauses = extractUnparsedRequirementClausesAsUnclear(
+      rawText,
+      confirmedItems,
+      ruleUnclear.items
+    );
+
+    items.push(...ruleUnclear.items, ...unparsedClauses, ...ruleMissing);
   }
 
   if (demotedQuotes > 0) {

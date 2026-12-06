@@ -1,20 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { DualViewWorkspace } from '@/components/DualViewWorkspace';
 import { Header } from '@/components/Header';
 import { HistoryDrawer } from '@/components/HistoryDrawer';
 import { PasteCanvas } from '@/components/PasteCanvas';
 import { useBriefStore } from '@/store/useBriefStore';
 
+const emptySubscribe = () => () => {};
+
 export default function HomePage() {
   const { currentBrief, theme } = useBriefStore();
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   const isDark = mounted && theme === 'dark';
 

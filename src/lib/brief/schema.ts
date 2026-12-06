@@ -38,6 +38,7 @@ export type RequirementItem = z.infer<typeof RequirementItemSchema>;
 
 export const DeliverableItemSchema = z.object({
   id: z.string(),
+  sourceItemId: z.string().optional(),
   title: z.string().min(1),
   category: RequirementCategorySchema,
   sourceQuote: z.string().optional(),
@@ -47,6 +48,7 @@ export type DeliverableItem = z.infer<typeof DeliverableItemSchema>;
 
 export const QuestionItemSchema = z.object({
   id: z.string(),
+  sourceItemId: z.string().optional(),
   question: z.string().min(1),
   priority: PrioritySchema,
   sourceType: z.enum(['unclear', 'missing']),

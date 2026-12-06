@@ -20,6 +20,7 @@ export function RequirementCard({ item }: RequirementCardProps) {
   } = useBriefStore();
 
   const [isEditing, setIsEditing] = useState(false);
+  const [draftStatus, setDraftStatus] = useState<RequirementStatus>(item.status);
   const [title, setTitle] = useState(item.title);
   const [reason, setReason] = useState(item.reason ?? '');
   const [question, setQuestion] = useState(item.question ?? '');
@@ -60,6 +61,9 @@ export function RequirementCard({ item }: RequirementCardProps) {
 
   const handleSave = () => {
     if (!title.trim()) return;
+    if (draftStatus !== item.status) {
+      changeItemStatus(item.id, draftStatus);
+    }
     updateItem(item.id, {
       title: title.trim(),
       reason: reason.trim() || undefined,
@@ -106,6 +110,7 @@ export function RequirementCard({ item }: RequirementCardProps) {
           <button
             type="button"
             onClick={() => {
+              setDraftStatus(item.status);
               setTitle(item.title);
               setReason(item.reason ?? '');
               setQuestion(item.question ?? '');
@@ -139,7 +144,7 @@ export function RequirementCard({ item }: RequirementCardProps) {
               }`}
             />
           </div>
-          {item.status !== 'confirmed' && (
+          {draftStatus !== 'confirmed' && (
             <>
               <div>
                 <label className="mb-1 block text-[11px] font-medium text-slate-500">
@@ -169,8 +174,8 @@ export function RequirementCard({ item }: RequirementCardProps) {
           )}
           <div className="flex items-center justify-between pt-1">
             <select
-              value={item.status}
-              onChange={(e) => changeItemStatus(item.id, e.target.value as RequirementStatus)}
+              value={draftStatus}
+              onChange={(e) => setDraftStatus(e.target.value as RequirementStatus)}
               className={`rounded-lg border px-2 py-1 text-xs ${
                 isDark ? 'border-slate-700 bg-slate-950 text-slate-200' : 'border-slate-300 bg-slate-50'
               }`}

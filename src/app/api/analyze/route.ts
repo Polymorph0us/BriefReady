@@ -3,20 +3,67 @@ import { AnalyzeRequestSchema } from '@/lib/brief/schema';
 import { extractWithLLM } from '@/lib/brief/llmExtractor';
 import { mergeAndVerifyBrief } from '@/lib/brief/mergeAndVerify';
 
-export async function POST(request: Request) {
-  try {
-    const body = await request.json();
-    const parsed = AnalyzeRequestSchema.safeParse(body);
+const MAX_BODY_BYTES = 32_768;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 20;
 
-    if (!parsed.success) {
+const ipBuckets = new Map<string, number[]>();
+
+function getClientIp(request: Request): string {
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0].trim();
+  return request.headers.get('x-real-ip')?.trim() || 'unknown';
+}
+
+function isRateLimited(ip: string, now = Date.now()): boolean {
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  const timestamps = (ipBuckets.get(ip) ?? []).filter((ts) => ts > windowStart);
+  if (timestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
+    ipBuckets.set(ip, timestamps);
+    return true;
+  }
+  timestamps.push(now);
+  ipBuckets.set(ip, timestamps);
+  return false;
+}
+
+export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  if (isRateLimited(ip)) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a minute before analyzing again.' },
+      { status: 429, headers: { 'Retry-After': '60' } }
+    );
+  }
+
+  let body: unknown;
+  try {
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, 'utf8') > MAX_BODY_BYTES) {
       return NextResponse.json(
-        {
-          error: parsed.error.issues[0]?.message ?? 'Invalid request payload.',
-        },
-        { status: 400 }
+        { error: 'Request payload too large (max 32 KB).' },
+        { status: 413 }
       );
     }
+    body = JSON.parse(rawBody);
+  } catch {
+    return NextResponse.json(
+      { error: 'Unable to parse request body as JSON.' },
+      { status: 400 }
+    );
+  }
 
+  const parsed = AnalyzeRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        error: parsed.error.issues[0]?.message ?? 'Invalid request payload.',
+      },
+      { status: 400 }
+    );
+  }
+
+  try {
     const { rawText, templateHint } = parsed.data;
     const llmResult = await extractWithLLM(rawText);
     const warnings = llmResult.warning ? [llmResult.warning] : [];
@@ -31,8 +78,8 @@ export async function POST(request: Request) {
     return NextResponse.json(brief, { status: 200 });
   } catch {
     return NextResponse.json(
-      { error: 'Unable to parse request body as JSON.' },
-      { status: 400 }
+      { error: 'Internal server error while analyzing brief.' },
+      { status: 500 }
     );
   }
 }
