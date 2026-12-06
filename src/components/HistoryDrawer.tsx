@@ -9,7 +9,7 @@ interface HistoryDrawerProps {
 }
 
 export function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
-  const { history, currentBrief, loadFromHistory, deleteHistoryItem, theme } = useBriefStore();
+  const { history, currentBrief, loadFromHistory, deleteHistoryItem, clearHistory, theme } = useBriefStore();
 
   if (!open) return null;
 
@@ -33,14 +33,27 @@ export function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
               Stored privately in your browser — no account or database.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className={`rounded-lg p-1.5 ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
-            aria-label="Close history"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {history.length > 0 && (
+              <button
+                type="button"
+                onClick={clearHistory}
+                className={`rounded-lg px-2 py-1 text-xs font-medium text-rose-500 transition ${
+                  isDark ? 'hover:bg-slate-800' : 'hover:bg-rose-50'
+                }`}
+              >
+                Clear All
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className={`rounded-lg p-1.5 ${isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'}`}
+              aria-label="Close history"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 space-y-3 overflow-y-auto p-4">

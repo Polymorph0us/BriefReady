@@ -47,7 +47,19 @@ export function DualViewWorkspace() {
 
   const handleCopyQuestions = async () => {
     const text = formatClientQuestionnaire(currentBrief);
-    await navigator.clipboard.writeText(text);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
     setCopiedType('questions');
     setTimeout(() => setCopiedType(null), 2000);
   };
@@ -58,7 +70,11 @@ export function DualViewWorkspace() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${currentBrief.projectTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`;
+    const slug = currentBrief.projectTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    a.download = `${slug || 'briefready-export'}.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -182,8 +198,8 @@ export function DualViewWorkspace() {
         )}
       </div>
 
-      {/* Dual-View Layout */}
-      <div className="print-full grid gap-5 lg:grid-cols-12">
+      {/* Dual-View Layout (hidden in print; replaced by full-report print view below) */}
+      <div className="no-print grid gap-5 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <div className="lg:sticky lg:top-20">
             <RawTextViewer key={currentBrief.id} />
@@ -614,6 +630,98 @@ export function DualViewWorkspace() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Complete Print / PDF View (all sections regardless of active tab) */}
+      <div className="hidden print:block space-y-6 text-slate-900">
+        <section>
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-[#147D5C]">
+            1. Confirmed Scope ({confirmed.length})
+          </h2>
+          {confirmed.length === 0 ? (
+            <p className="text-xs text-slate-600">No confirmed items.</p>
+          ) : (
+            <ul className="list-disc space-y-1.5 pl-5 text-xs">
+              {confirmed.map((item) => (
+                <li key={item.id}>
+                  <strong>[{item.category}]</strong> {item.title}
+                  {item.quote && <span className="italic text-slate-600"> — &ldquo;{item.quote}&rdquo;</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-[#c98416]">
+            2. Unclear / Subjective Terms ({unclear.length})
+          </h2>
+          {unclear.length === 0 ? (
+            <p className="text-xs text-slate-600">No unclear terms flagged.</p>
+          ) : (
+            <ul className="list-disc space-y-1.5 pl-5 text-xs">
+              {unclear.map((item) => (
+                <li key={item.id}>
+                  <strong>[{item.category}]</strong> {item.quote ? `"${item.quote}": ` : ''}
+                  {item.reason ?? item.title}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-[#D13B47]">
+            3. Missing Decisions — TBC ({missing.length})
+          </h2>
+          {missing.length === 0 ? (
+            <p className="text-xs text-slate-600">No missing decisions flagged.</p>
+          ) : (
+            <ul className="list-disc space-y-1.5 pl-5 text-xs">
+              {missing.map((item) => (
+                <li key={item.id}>
+                  <strong>[{item.category}]</strong> {item.title}
+                  {item.reason ? ` — ${item.reason}` : ''}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-slate-800">
+            4. Deliverables Checklist ({currentBrief.deliverables.length})
+          </h2>
+          {currentBrief.deliverables.length === 0 ? (
+            <p className="text-xs text-slate-600">No verified deliverables.</p>
+          ) : (
+            <ul className="space-y-1 text-xs">
+              {currentBrief.deliverables.map((d) => (
+                <li key={d.id}>
+                  [{d.checked ? 'x' : ' '}] <strong>[{d.category}]</strong> {d.title}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-slate-800">
+            5. Client Clarification Questionnaire
+          </h2>
+          <pre className="whitespace-pre-wrap rounded-lg border border-slate-200 p-3 font-sans text-xs leading-relaxed">
+            {formatClientQuestionnaire(currentBrief)}
+          </pre>
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-slate-600">
+            Original Client Request
+          </h2>
+          <pre className="whitespace-pre-wrap rounded-lg border border-slate-200 p-3 font-sans text-xs leading-relaxed">
+            {currentBrief.rawText}
+          </pre>
+        </section>
       </div>
     </div>
   );

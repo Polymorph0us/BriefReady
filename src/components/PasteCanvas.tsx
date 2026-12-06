@@ -161,6 +161,10 @@ export function PasteCanvas() {
             </button>
           </div>
         </div>
+
+        <p className={`mt-3 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          Runs locally via the built-in Rule Engine by default; when an OpenAI API key is configured on the server, pasted text is sent to OpenAI (<code className="font-mono">gpt-4o-mini</code>) for hybrid extraction. Analyzed briefs are saved only in your browser&apos;s <code className="font-mono">localStorage</code>.
+        </p>
       </div>
 
       {/* Three-Bucket Promise */}
@@ -203,6 +207,10 @@ export function PasteCanvas() {
             Core decisions never mentioned, ready as copyable client questions.
           </p>
         </div>
+
+        <p className={`mt-3 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          Runs locally via the built-in Rule Engine by default; when an OpenAI API key is configured on the server, pasted text is sent to OpenAI (<code className="font-mono">gpt-4o-mini</code>) for hybrid extraction. Analyzed briefs are saved only in your browser&apos;s <code className="font-mono">localStorage</code>.
+        </p>
       </div>
     </div>
   );

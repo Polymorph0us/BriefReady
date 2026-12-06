@@ -75,8 +75,12 @@ export function formatBriefAsMarkdown(brief: BriefAnalysis): string {
     });
   }
 
+  const backtickRuns = brief.rawText.match(/`+/g) ?? [];
+  const maxRun = backtickRuns.reduce((max, run) => Math.max(max, run.length), 3);
+  const fence = '`'.repeat(Math.max(4, maxRun + 1));
+
   lines.push('', `## 5. Client Follow-Up Questions`, '', formatClientQuestionnaire(brief));
-  lines.push('', `---`, `### Original Client Request`, '```text', brief.rawText, '```');
+  lines.push('', `---`, `### Original Client Request`, `${fence}text`, brief.rawText, fence);
 
   return lines.join('\n');
 }

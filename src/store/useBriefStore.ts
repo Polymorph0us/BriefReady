@@ -32,6 +32,7 @@ interface BriefState {
   resetToPaste: () => void;
   loadFromHistory: (id: string) => void;
   deleteHistoryItem: (id: string) => void;
+  clearHistory: () => void;
 
   updateProjectTitle: (title: string) => void;
   updateItem: (id: string, patch: Partial<RequirementItem>) => void;
@@ -156,6 +157,8 @@ export const useBriefStore = create<BriefState>()(
         set((state) => ({
           history: state.history.filter((h) => h.id !== id),
         })),
+
+      clearHistory: () => set({ history: [] }),
 
       updateProjectTitle: (title) =>
         set((state) => {

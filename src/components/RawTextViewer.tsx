@@ -154,10 +154,23 @@ export function RawTextViewer() {
                   : 'border-slate-200 bg-slate-50 text-slate-900 focus:border-[#147D5C] focus:ring-[#147D5C]/20'
               }`}
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className={`text-[11px] ${
+                  draftText.trim().length > 10000
+                    ? 'font-semibold text-rose-500'
+                    : 'text-slate-400'
+                }`}
+              >
+                {draftText.length.toLocaleString()} / 10,000 characters
+              </span>
               <button
                 type="button"
-                disabled={isAnalyzing || draftText.trim().length < 10}
+                disabled={
+                  isAnalyzing ||
+                  draftText.trim().length < 10 ||
+                  draftText.trim().length > 10000
+                }
                 onClick={async () => {
                   await analyzeRawText(draftText);
                   setIsEditingRaw(false);

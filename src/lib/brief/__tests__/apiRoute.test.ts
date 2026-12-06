@@ -1,0 +1,90 @@
+import { POST } from '@/app/api/analyze/route';
+import { BriefAnalysisSchema } from '../schema';
+
+describe('POST /api/analyze', () => {
+  const originalKey = process.env.OPENAI_API_KEY;
+
+  beforeEach(() => {
+    delete process.env.OPENAI_API_KEY;
+  });
+
+  afterAll(() => {
+    if (originalKey !== undefined) {
+      process.env.OPENAI_API_KEY = originalKey;
+    } else {
+      delete process.env.OPENAI_API_KEY;
+    }
+  });
+
+  test('returns 200 and a valid BriefAnalysis payload for a normal request', async () => {
+    const req = new Request('http://localhost:3000/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.1' },
+      body: JSON.stringify({
+        rawText: 'We need an e-commerce website where customers can view our menu and order online.',
+        templateHint: 'ecommerce',
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(BriefAnalysisSchema.safeParse(json).success).toBe(true);
+    expect(json.mode).toBe('local-rules');
+  });
+
+  test('returns 400 on malformed JSON body', async () => {
+    const req = new Request('http://localhost:3000/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.2' },
+      body: '{bad json',
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+  });
+
+  test('returns 400 when rawText is shorter than 10 characters', async () => {
+    const req = new Request('http://localhost:3000/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.3' },
+      body: JSON.stringify({ rawText: 'short' }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+  });
+
+  test('returns 413 when raw HTTP body exceeds 32 KB', async () => {
+    const req = new Request('http://localhost:3000/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.4' },
+      body: JSON.stringify({ rawText: 'a'.repeat(35_000) }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(413);
+  });
+
+  test('returns 429 when rate limit is exceeded for a single IP', async () => {
+    const ip = '10.0.0.99';
+    for (let i = 0; i < 20; i += 1) {
+      const req = new Request('http://localhost:3000/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip },
+        body: JSON.stringify({ rawText: 'Build an online store with menu display.' }),
+      });
+      const res = await POST(req);
+      expect(res.status).toBe(200);
+    }
+
+    const blockedReq = new Request('http://localhost:3000/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip },
+      body: JSON.stringify({ rawText: 'Build an online store with menu display.' }),
+    });
+    const blockedRes = await POST(blockedReq);
+    expect(blockedRes.status).toBe(429);
+    expect(blockedRes.headers.get('Retry-After')).toBe('60');
+  });
+});
