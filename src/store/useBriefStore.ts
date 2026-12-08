@@ -11,6 +11,9 @@ import {
   RequirementItem,
   RequirementStatus,
 } from '@/lib/brief/schema';
+import { mergeAndVerifyBrief } from '@/lib/brief/mergeAndVerify';
+
+const ANALYZE_TIMEOUT_MS = 8000;
 
 interface BriefState {
   rawText: string;
@@ -110,19 +113,10 @@ export const useBriefStore = create<BriefState>()(
         }
 
         set({ isAnalyzing: true, error: null, activeHighlightId: null });
-        try {
-          const res = await fetch('/api/analyze', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ rawText: textToAnalyze, templateHint: get().templateHint }),
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            set({ isAnalyzing: false, error: data.error ?? 'Failed to analyze request.' });
-            return;
-          }
-
-          const brief = data as BriefAnalysis;
+        const templateHint = get().templateHint;
+        const makeLocalBrief = (warning: string) =>
+          mergeAndVerifyBrief({ rawText: textToAnalyze, templateHint, warnings: [warning] });
+        const saveBrief = (brief: BriefAnalysis) =>
           set((state) => ({
             isAnalyzing: false,
             currentBrief: brief,
@@ -130,11 +124,43 @@ export const useBriefStore = create<BriefState>()(
             activeTab: 'brief',
             history: syncHistory(state.history, brief),
           }));
-        } catch {
-          set({
-            isAnalyzing: false,
-            error: 'Network error while reaching /api/analyze. Please try again.',
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const controller = new AbortController();
+          timeoutId = setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
+          const res = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ rawText: textToAnalyze, templateHint }),
+            signal: controller.signal,
           });
+          if (!res.ok) {
+            if (res.status >= 500) {
+              saveBrief(makeLocalBrief('API unavailable; analyzed in local mode.'));
+              return;
+            }
+            let error = 'Failed to analyze request.';
+            try {
+              const data = await res.json();
+              error = data.error ?? error;
+            } catch {
+              // Keep the status error when the server does not return JSON.
+            }
+            set({ isAnalyzing: false, error });
+            return;
+          }
+
+          const data = await res.json();
+          const brief = data as BriefAnalysis;
+          saveBrief(brief);
+        } catch {
+          try {
+            saveBrief(makeLocalBrief('API timed out or was unreachable; analyzed in local mode.'));
+          } catch {
+            set({ isAnalyzing: false, error: 'Unable to analyze the request locally. Please try again.' });
+          }
+        } finally {
+          if (timeoutId) clearTimeout(timeoutId);
         }
       },
 

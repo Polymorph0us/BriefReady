@@ -1,7 +1,10 @@
 import { useBriefStore } from '@/store/useBriefStore';
 import { mergeAndVerifyBrief } from '../mergeAndVerify';
+import * as mergeAndVerifyModule from '../mergeAndVerify';
 
 describe('useBriefStore synchronization & Zero Silent Assumptions', () => {
+  const originalFetch = global.fetch;
+
   beforeEach(() => {
     const brief = mergeAndVerifyBrief({
       rawText: 'We need an e-commerce website to view our menu and make it modern ASAP.',
@@ -15,6 +18,90 @@ describe('useBriefStore synchronization & Zero Silent Assumptions', () => {
       isAnalyzing: false,
       error: null,
     });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  test('uses local rules on network failure and saves the result to history', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new Error('offline')) as unknown as typeof fetch;
+    useBriefStore.setState({ rawText: 'We need a modern website for our bakery.' });
+
+    await useBriefStore.getState().analyzeRawText();
+
+    const state = useBriefStore.getState();
+    expect(state.isAnalyzing).toBe(false);
+    expect(state.error).toBeNull();
+    expect(state.currentBrief?.mode).toBe('local-rules');
+    expect(state.currentBrief?.warnings.join(' ')).toContain('local mode');
+    expect(state.history[0]).toBe(state.currentBrief);
+  });
+
+  test('uses local rules for a 5xx response without parsing its body', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: jest.fn().mockRejectedValue(new Error('not JSON')),
+    }) as unknown as typeof fetch;
+    useBriefStore.setState({ rawText: 'We need a modern website for our bakery.' });
+
+    await useBriefStore.getState().analyzeRawText();
+
+    expect(useBriefStore.getState().currentBrief?.mode).toBe('local-rules');
+    expect(useBriefStore.getState().isAnalyzing).toBe(false);
+  });
+
+  test('times out the API request after about eight seconds and falls back locally', async () => {
+    jest.useFakeTimers();
+    global.fetch = jest.fn((_input, init) =>
+      new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      })
+    ) as unknown as typeof fetch;
+    useBriefStore.setState({ rawText: 'We need a modern website for our bakery.' });
+
+    const analysis = useBriefStore.getState().analyzeRawText();
+    await jest.advanceTimersByTimeAsync(8100);
+    await analysis;
+
+    expect(useBriefStore.getState().currentBrief?.mode).toBe('local-rules');
+    expect(useBriefStore.getState().isAnalyzing).toBe(false);
+    jest.useRealTimers();
+  });
+
+  test('keeps non-JSON 400, 413, and 429 responses as errors', async () => {
+    for (const status of [400, 413, 429]) {
+      const previousBrief = useBriefStore.getState().currentBrief;
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status,
+        json: jest.fn().mockRejectedValue(new Error('not JSON')),
+      }) as unknown as typeof fetch;
+      useBriefStore.setState({ rawText: 'We need a modern website for our bakery.', error: null });
+
+      await useBriefStore.getState().analyzeRawText();
+
+      const state = useBriefStore.getState();
+      expect(state.error).toBe('Failed to analyze request.');
+      expect(state.currentBrief).toBe(previousBrief);
+      expect(state.isAnalyzing).toBe(false);
+    }
+  });
+
+  test('shows an error and clears loading if the local fallback fails', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new Error('offline')) as unknown as typeof fetch;
+    jest.spyOn(mergeAndVerifyModule, 'mergeAndVerifyBrief').mockImplementation(() => {
+      throw new Error('local failure');
+    });
+    useBriefStore.setState({ rawText: 'We need a modern website for our bakery.' });
+
+    await useBriefStore.getState().analyzeRawText();
+
+    expect(useBriefStore.getState().error).toContain('Unable to analyze the request locally');
+    expect(useBriefStore.getState().isAnalyzing).toBe(false);
   });
 
   test('updateItem syncs deliverable title and question text', () => {
