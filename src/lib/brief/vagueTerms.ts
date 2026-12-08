@@ -244,7 +244,7 @@ export function detectVagueTerms(rawText: string, customTerms?: string[]): Vague
   const matches: VagueMatch[] = [];
   const customRules: VagueTermRule[] = (customTerms ?? [])
     .map((t) => t.trim())
-    .filter((t) => t.length >= 2)
+    .filter((t) => t.length > 0)
     .map((term) => ({
       term,
       category: 'Scope',

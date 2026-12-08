@@ -94,6 +94,28 @@ describe('BriefReady analyzer pipeline', () => {
     expect(AnalyzeRequestSchema.safeParse({ rawText: 'Build an online store for our bakery.' }).success).toBe(true);
   });
 
+  test('enforces custom vague-term count and character limits', () => {
+    const validTerms = Array(30).fill('x'.repeat(60));
+    expect(
+      AnalyzeRequestSchema.safeParse({
+        rawText: 'Build an online store for our bakery.',
+        customVagueTerms: validTerms,
+      }).success
+    ).toBe(true);
+    expect(
+      AnalyzeRequestSchema.safeParse({
+        rawText: 'Build an online store for our bakery.',
+        customVagueTerms: [...validTerms, 'extra'],
+      }).success
+    ).toBe(false);
+    expect(
+      AnalyzeRequestSchema.safeParse({
+        rawText: 'Build an online store for our bakery.',
+        customVagueTerms: ['x'.repeat(61)],
+      }).success
+    ).toBe(false);
+  });
+
   test('never promotes unparsed vague sentences to Confirmed in local-rules mode', () => {
     const rawText = 'We need a modern, simple custom solution built ASAP for our agency.';
     const result = mergeAndVerifyBrief({ rawText });
@@ -253,6 +275,16 @@ describe('BriefReady analyzer pipeline', () => {
       result.items.some(
         (i) => i.status === 'unclear' && i.quote?.toLowerCase() === 'pixel-perfect'
       )
+    ).toBe(true);
+  });
+
+  test('supports one-character custom vague terms accepted by the API schema', () => {
+    const result = mergeAndVerifyBrief({
+      rawText: 'We need X for the campaign.',
+      customVagueTerms: ['X'],
+    });
+    expect(
+      result.items.some((item) => item.status === 'unclear' && item.quote === 'X')
     ).toBe(true);
   });
 });
