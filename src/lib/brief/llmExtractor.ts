@@ -103,7 +103,7 @@ export interface LLMResult {
 }
 
 /**
- * Calls OpenAI gpt-4o-mini with strict JSON Schema and a 5-second timeout.
+ * Calls Groq with strict JSON Schema and a 5-second timeout.
  * Returns null cleanly if no API key is configured or on timeout/error so the
  * local rule engine can fulfill the request without stalling.
  */
@@ -111,16 +111,16 @@ export async function extractWithLLM(
   rawText: string,
   customVagueTerms?: string[]
 ): Promise<LLMResult> {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
     return {
       extraction: null,
-      warning: 'Running in Local Rule Engine mode (add OPENAI_API_KEY in .env.local to enable GPT-4o-mini hybrid extraction).',
+      warning: 'Running in Local Rule Engine mode (add GROQ_API_KEY in .env.local to enable Groq hybrid extraction).',
     };
   }
 
-  const baseUrl = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
-  const model = process.env.LLM_MODEL || 'gpt-4o-mini';
+  const baseUrl = (process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
+  const model = process.env.LLM_MODEL || 'openai/gpt-oss-20b';
   const vagueTermCandidates = detectVagueTerms(rawText, customVagueTerms).map(
     ({ term, quote, quoteStart, quoteEnd }) => ({ term, quote, quoteStart, quoteEnd })
   );

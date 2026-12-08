@@ -116,7 +116,7 @@ export function DualViewWorkspace() {
               <span>·</span>
               <span>
                 {currentBrief.mode === 'hybrid-llm'
-                  ? 'Hybrid GPT-4o-mini + Rules'
+                  ? 'Hybrid Groq + Rules'
                   : 'Local Rule Engine'}
               </span>
               <span>·</span>

@@ -262,7 +262,7 @@ export function PasteCanvas() {
         </div>
 
         <p className={`mt-3 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-          Runs locally via the built-in Rule Engine by default; when an OpenAI API key is configured on the server, pasted text is sent to OpenAI (<code className="font-mono">gpt-4o-mini</code>) for hybrid extraction. Analyzed briefs are saved only in your browser&apos;s <code className="font-mono">localStorage</code>.
+          Runs locally via the built-in Rule Engine by default; when <code className="font-mono">GROQ_API_KEY</code> is configured on the server, Groq (<code className="font-mono">openai/gpt-oss-20b</code>) is used for hybrid extraction. Analyzed briefs are saved in your browser&apos;s <code className="font-mono">localStorage</code>.
         </p>
       </div>
 
@@ -308,7 +308,7 @@ export function PasteCanvas() {
         </div>
 
         <p className={`mt-3 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-          Runs locally via the built-in Rule Engine by default; when an OpenAI API key is configured on the server, pasted text is sent to OpenAI (<code className="font-mono">gpt-4o-mini</code>) for hybrid extraction. Analyzed briefs are saved only in your browser&apos;s <code className="font-mono">localStorage</code>.
+          Runs locally via the built-in Rule Engine by default; when <code className="font-mono">GROQ_API_KEY</code> is configured on the server, Groq (<code className="font-mono">openai/gpt-oss-20b</code>) is used for hybrid extraction. Analyzed briefs are saved in your browser&apos;s <code className="font-mono">localStorage</code>.
         </p>
       </div>
     </div>

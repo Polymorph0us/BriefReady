@@ -2,17 +2,17 @@ import { POST } from '@/app/api/analyze/route';
 import { BriefAnalysisSchema } from '../schema';
 
 describe('POST /api/analyze', () => {
-  const originalKey = process.env.OPENAI_API_KEY;
+  const originalKey = process.env.GROQ_API_KEY;
 
   beforeEach(() => {
-    delete process.env.OPENAI_API_KEY;
+    delete process.env.GROQ_API_KEY;
   });
 
   afterAll(() => {
     if (originalKey !== undefined) {
-      process.env.OPENAI_API_KEY = originalKey;
+      process.env.GROQ_API_KEY = originalKey;
     } else {
-      delete process.env.OPENAI_API_KEY;
+      delete process.env.GROQ_API_KEY;
     }
   });
 

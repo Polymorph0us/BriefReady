@@ -275,7 +275,7 @@ export async function runBenchmark(): Promise<void> {
   const llmResults: Array<{ benchmarkCase: BenchmarkCase; evaluation: Evaluation; elapsedMs: number }> = [];
   const fallbackTimes: Array<{ split: BenchmarkCase['split']; elapsedMs: number }> = [];
   let fallbacks = 0;
-  const hasKey = Boolean(process.env.OPENAI_API_KEY);
+  const hasKey = Boolean(process.env.GROQ_API_KEY);
   console.log(`\nLLM benchmark: ${hasKey ? 'key configured; requests will be paced at one per 6.2 seconds' : 'no API key configured; LLM calls will report as fallbacks and will not enter LLM metrics'}`);
   for (let index = 0; index < benchmarkCases.length; index += 1) {
     const benchmarkCase = benchmarkCases[index];
