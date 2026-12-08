@@ -59,6 +59,27 @@ describe('extractWithLLM resilience & prompt isolation', () => {
     expect(sentBody.messages[1].content).toContain('</client_request>');
   });
 
+  test('includes a sanitized provider message for HTTP 400 errors', async () => {
+    process.env.GROQ_API_KEY = 'secret-test-key';
+    const rawText = 'Private client request text';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        error: { message: `Invalid schema for request ${rawText}; key secret-test-key` },
+      }),
+    }) as unknown as typeof fetch;
+
+    const result = await extractWithLLM(rawText);
+
+    expect(result.extraction).toBeNull();
+    expect(result.warning).toContain('HTTP 400');
+    expect(result.warning).toContain('[request text redacted]');
+    expect(result.warning).toContain('[API key redacted]');
+    expect(result.warning).not.toContain(rawText);
+    expect(result.warning).not.toContain('secret-test-key');
+  });
+
   test('falls back cleanly when LLM returns invalid schema JSON', async () => {
     process.env.GROQ_API_KEY = 'test-key';
     global.fetch = jest.fn().mockResolvedValue({

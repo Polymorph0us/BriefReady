@@ -102,6 +102,30 @@ export interface LLMResult {
   warning?: string;
 }
 
+async function readProviderError(response: Response, apiKey: string, rawText: string): Promise<string> {
+  try {
+    const payload = (await response.json()) as {
+      error?: { message?: unknown };
+      message?: unknown;
+    };
+    const message =
+      typeof payload.error?.message === 'string'
+        ? payload.error.message
+        : typeof payload.message === 'string'
+          ? payload.message
+          : '';
+    if (!message) return '';
+
+    return message
+      .replaceAll(apiKey, '[API key redacted]')
+      .replaceAll(rawText, '[request text redacted]')
+      .replace(/\s+/g, ' ')
+      .slice(0, 240);
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Calls Groq with strict JSON Schema and a 5-second timeout.
  * Returns null cleanly if no API key is configured or on timeout/error so the
@@ -154,9 +178,10 @@ export async function extractWithLLM(
     });
 
     if (!response.ok) {
+      const providerError = await readProviderError(response, apiKey, rawText);
       return {
         extraction: null,
-        warning: `LLM service returned HTTP ${response.status}; fell back to local rule engine.`,
+        warning: `LLM service returned HTTP ${response.status}${providerError ? `: ${providerError}` : ''}; fell back to local rule engine.`,
       };
     }
 
