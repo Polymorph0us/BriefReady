@@ -225,6 +225,12 @@ function escapeRegex(value: string): string {
 
 const NEGATION_PREFIX_REGEX =
   /\b(?:not|no|never|don't|do\s+not|doesn't|does\s+not|won't|will\s+not|avoid|without|instead\s+of|unlike|rather\s+than)\b[^.!?;,\n]{0,22}$/i;
+const NEGATION_SUFFIX_REGEX =
+  /^\s*[^.!?;,\n]{0,28}\b(?:(?:is|are|was|were|be|being|been)\s+)?(?:not|never|no(?:\s+longer)?|unneeded|unnecessary|unwanted)\b|^\s*[^.!?;,\n]{0,28}\b(?:(?:is|are|was|were|do|does|did|will|would|should|could|must|need)n['’]t\b)/i;
+const NEGATION_IN_SPAN_REGEX =
+  /\b(?:not|no|never|don't|do\s+not|doesn't|does\s+not|isn't|aren't|wasn't|weren't|won't|will\s+not|shouldn't|should\s+not|without|unneeded|unnecessary|unwanted)\b/i;
+const NEGATION_CONTRACTION_SUFFIX_REGEX =
+  /^\s*[^.!?;,\n]{0,28}\b(?:is|are|was|were|do|does|did|will|would|should|could|must|need|wo)n?'t\b/i;
 
 /**
  * Returns true when a match is immediately preceded by a negation/exclusion phrase
@@ -234,6 +240,19 @@ export function isNegatedPrefix(rawText: string, matchStart: number): boolean {
   const prefixStart = Math.max(0, matchStart - 36);
   const prefix = rawText.slice(prefixStart, matchStart);
   return NEGATION_PREFIX_REGEX.test(prefix);
+}
+
+/** Detects a negation immediately before or after a matched source span. */
+export function isNegatedSpan(rawText: string, matchStart: number, matchEnd: number): boolean {
+  const spanText = rawText.slice(matchStart, matchEnd);
+  return (
+    isNegatedPrefix(rawText, matchStart) ||
+    NEGATION_SUFFIX_REGEX.test(rawText.slice(matchEnd, Math.min(rawText.length, matchEnd + 32))) ||
+    NEGATION_CONTRACTION_SUFFIX_REGEX.test(
+      rawText.slice(matchEnd, Math.min(rawText.length, matchEnd + 32))
+    ) ||
+    NEGATION_IN_SPAN_REGEX.test(spanText)
+  );
 }
 
 /**
@@ -276,7 +295,7 @@ export function detectVagueTerms(rawText: string, customTerms?: string[]): Vague
       const overlaps = matches.some((m) => !(end <= m.quoteStart || start >= m.quoteEnd));
       if (overlaps) continue;
 
-      if (isNegatedPrefix(rawText, start)) continue;
+      if (isNegatedSpan(rawText, start, end)) continue;
 
       // Check local context window (35 chars around match) for false positives.
       const windowStart = Math.max(0, start - 20);

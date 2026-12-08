@@ -5,7 +5,7 @@ import {
   RequirementCategory,
   RequirementItem,
 } from './schema';
-import { detectVagueTerms, isNegatedPrefix, VagueMatch } from './vagueTerms';
+import { detectVagueTerms, isNegatedSpan, VagueMatch } from './vagueTerms';
 
 export interface ConfirmedRulePattern {
   regex: RegExp;
@@ -229,7 +229,7 @@ export function extractConfirmedByRules(rawText: string): RequirementItem[] {
       const quoteStart = match.index;
       const quoteEnd = quoteStart + match[0].length;
       const overlaps = usedSpans.some((s) => !(quoteEnd <= s.start || quoteStart >= s.end));
-      if (overlaps || isNegatedPrefix(rawText, quoteStart)) continue;
+      if (overlaps || isNegatedSpan(rawText, quoteStart, quoteEnd)) continue;
 
       matchNum += 1;
       usedSpans.push({ start: quoteStart, end: quoteEnd });
@@ -257,7 +257,7 @@ export function extractConfirmedByRules(rawText: string): RequirementItem[] {
     const quoteStart = voMatch.index;
     const quoteEnd = quoteStart + voMatch[0].length;
     const overlaps = usedSpans.some((s) => !(quoteEnd <= s.start || quoteStart >= s.end));
-    if (overlaps || isNegatedPrefix(rawText, quoteStart)) continue;
+    if (overlaps || isNegatedSpan(rawText, quoteStart, quoteEnd)) continue;
 
     const exactQuote = rawText.slice(quoteStart, quoteEnd).trim();
     if (detectVagueTerms(exactQuote).length > 0) continue;

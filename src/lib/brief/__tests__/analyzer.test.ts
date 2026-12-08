@@ -225,6 +225,50 @@ describe('BriefReady analyzer pipeline', () => {
     expect(result.items.filter((item) => item.status === 'unclear' && item.quote === 'modern')).toHaveLength(2);
   });
 
+  test('does not confirm terms negated before or after them in local and LLM modes', () => {
+    const rawText = 'Stripe is not needed. We do not need PayPal. Razorpay is required.';
+    const local = mergeAndVerifyBrief({ rawText });
+    expect(
+      local.items
+        .filter((item) => item.status === 'confirmed')
+        .map((item) => item.quote?.toLowerCase())
+    ).toContain('razorpay');
+    expect(
+      local.items
+        .filter((item) => item.status === 'confirmed')
+        .map((item) => item.quote?.toLowerCase())
+    ).not.toEqual(expect.arrayContaining(['stripe', 'paypal']));
+
+    const hybrid = mergeAndVerifyBrief({
+      rawText,
+      llmExtraction: {
+        projectTitle: 'Payments',
+        clientSummary: 'Summary',
+        confirmed: [
+          { title: 'Stripe', category: 'Payments', quote: 'Stripe is not needed' },
+          { title: 'PayPal', category: 'Payments', quote: 'PayPal' },
+          { title: 'Razorpay', category: 'Payments', quote: 'Razorpay' },
+        ],
+        unclear: [],
+        vagueTermVerdicts: [],
+        missing: [],
+      },
+    });
+    const hybridQuotes = hybrid.items
+      .filter((item) => item.status === 'confirmed')
+      .map((item) => item.quote?.toLowerCase());
+    expect(hybridQuotes).toContain('razorpay');
+    expect(hybridQuotes).not.toEqual(expect.arrayContaining(['stripe', 'paypal']));
+  });
+
+  test('ignores vague terms negated on either side of the term', () => {
+    const rawText = 'We do not want a modern theme. The modern style is not needed.';
+    const result = mergeAndVerifyBrief({ rawText });
+    expect(
+      result.items.filter((item) => item.status === 'unclear' && item.quote === 'modern')
+    ).toHaveLength(0);
+  });
+
   test('extracts concrete verb-object clauses and infers domain project title', () => {
     const rawText =
       'Build a tool for our dental clinic to allow users to export monthly invoices.';

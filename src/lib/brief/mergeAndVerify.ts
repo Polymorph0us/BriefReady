@@ -15,6 +15,7 @@ import {
   extractUnparsedRequirementClausesAsUnclear,
   inferProjectTitle,
 } from './ruleEngine';
+import { isNegatedSpan } from './vagueTerms';
 
 export const FALSE_POSITIVE_CONFIDENCE_THRESHOLD = 0.8;
 
@@ -131,6 +132,7 @@ export function mergeAndVerifyBrief(params: {
     // 1. Verify every LLM Confirmed item against rawText verbatim.
     llmExtraction.confirmed.forEach((entry, idx) => {
       const span = findExactQuoteSpan(rawText, entry.quote, claimedSpans);
+      if (span && isNegatedSpan(rawText, span.start, span.end)) return;
       if (span) {
         claimedSpans.push({ start: span.start, end: span.end });
         items.push({
@@ -168,6 +170,7 @@ export function mergeAndVerifyBrief(params: {
           ? { start: entry.quoteStart, end: entry.quoteEnd, exact: entry.quote }
           : null;
       const span = positionedQuote ?? findExactQuoteSpan(rawText, entry.quote);
+      if (span && isNegatedSpan(rawText, span.start, span.end)) return;
       if (
         isHighConfidenceFalsePositive(
           rawText,
