@@ -1,7 +1,6 @@
 'use client';
 
-import { ArrowRight, Loader2, Save, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import { SAMPLE_REQUESTS } from '@/lib/brief/samples';
 import { useBriefStore } from '@/store/useBriefStore';
 
@@ -11,42 +10,15 @@ export function PasteCanvas() {
     setRawText,
     templateHint,
     setTemplateHint,
-    vagueTermTemplates,
-    selectedVagueTermTemplateId,
-    saveVagueTermTemplate,
-    selectVagueTermTemplate,
-    deleteVagueTermTemplate,
     analyzeRawText,
     isAnalyzing,
     error,
     theme,
   } = useBriefStore();
-  const [vagueTemplateName, setVagueTemplateName] = useState('');
-  const [vagueTermsInput, setVagueTermsInput] = useState('');
-  const [vagueTermsError, setVagueTermsError] = useState<string | null>(null);
   const isDark = theme === 'dark';
 
   const charCount = rawText.length;
   const isOverLimit = charCount > 10000;
-  const selectedVagueTemplate = vagueTermTemplates.find(
-    (template) => template.id === selectedVagueTermTemplateId
-  );
-
-  const saveVagueTerms = () => {
-    const terms = vagueTermsInput.split(/[\n,]/).map((term) => term.trim()).filter(Boolean);
-    if (terms.length === 0 || terms.length > 30 || terms.some((term) => term.length > 60)) {
-      setVagueTermsError('Add 1 to 30 terms, with no term longer than 60 characters.');
-      return;
-    }
-    if (!saveVagueTermTemplate(vagueTemplateName, terms)) {
-      setVagueTermsError('Enter a name for this term list.');
-      return;
-    }
-    setVagueTemplateName('');
-    setVagueTermsInput('');
-    setVagueTermsError(null);
-  };
-
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
       {/* Editorial Hero */}
@@ -126,69 +98,11 @@ export function PasteCanvas() {
           </div>
         </div>
 
-        <div className={`mb-4 rounded-xl border p-3 ${isDark ? 'border-slate-700 bg-slate-950/50' : 'border-slate-200 bg-slate-50/70'}`}>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <label htmlFor="vague-term-template" className="text-xs font-semibold">Custom vague-term list</label>
-              <p className={`mt-0.5 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                Optional. No list is selected by default.
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <select
-                id="vague-term-template"
-                value={selectedVagueTermTemplateId ?? ''}
-                onChange={(event) => selectVagueTermTemplate(event.target.value || null)}
-                className={`max-w-48 rounded-lg border px-2.5 py-1.5 text-xs ${isDark ? 'border-slate-700 bg-slate-900 text-slate-200' : 'border-slate-200 bg-white text-slate-700'}`}
-              >
-                <option value="">No custom list</option>
-                {vagueTermTemplates.map((template) => (
-                  <option key={template.id} value={template.id}>{template.name}</option>
-                ))}
-              </select>
-              {selectedVagueTemplate && (
-                <button
-                  type="button"
-                  onClick={() => deleteVagueTermTemplate(selectedVagueTemplate.id)}
-                  aria-label={`Delete ${selectedVagueTemplate.name} term list`}
-                  className={`rounded-lg p-1.5 text-rose-600 ${isDark ? 'hover:bg-slate-800' : 'hover:bg-rose-50'}`}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <input
-              aria-label="Term list name"
-              value={vagueTemplateName}
-              onChange={(event) => setVagueTemplateName(event.target.value)}
-              placeholder="List name"
-              className={`min-w-32 flex-1 rounded-lg border px-2.5 py-2 text-xs ${isDark ? 'border-slate-700 bg-slate-900 text-slate-200 placeholder:text-slate-500' : 'border-slate-200 bg-white text-slate-800 placeholder:text-slate-400'}`}
-            />
-            <textarea
-              aria-label="Vague terms separated by commas or new lines"
-              value={vagueTermsInput}
-              onChange={(event) => setVagueTermsInput(event.target.value)}
-              placeholder="Terms, separated by commas"
-              rows={1}
-              className={`min-w-48 flex-[2] resize-y rounded-lg border px-2.5 py-2 text-xs ${isDark ? 'border-slate-700 bg-slate-900 text-slate-200 placeholder:text-slate-500' : 'border-slate-200 bg-white text-slate-800 placeholder:text-slate-400'}`}
-            />
-            <button
-              type="button"
-              onClick={saveVagueTerms}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#147D5C] px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-            >
-              <Save className="h-3.5 w-3.5" /> Save list
-            </button>
-          </div>
-          {vagueTermsError && <p role="alert" className="mt-2 text-[11px] text-rose-600">{vagueTermsError}</p>}
-          {selectedVagueTemplate && (
-            <p className={`mt-2 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              Selected: {selectedVagueTemplate.terms.join(', ')}
-            </p>
-          )}
-        </div>
+        <p className={`-mt-1 mb-4 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          Vague-word filter: {templateHint === 'auto' ? 'common project terms' :
+            templateHint === 'ecommerce' ? 'E-Commerce terms' :
+              templateHint === 'saas' ? 'SaaS terms' : 'Marketing terms'}
+        </p>
 
         <textarea
           value={rawText}

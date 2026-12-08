@@ -62,7 +62,7 @@ async function main() {
   const startedAt = performance.now();
   let result;
   try {
-    result = await extractWithLLM(bakery.text);
+    result = await extractWithLLM(bakery.text, 'ecommerce');
   } finally {
     global.fetch = originalFetch;
   }

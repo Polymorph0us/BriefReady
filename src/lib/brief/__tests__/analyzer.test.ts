@@ -94,26 +94,13 @@ describe('BriefReady analyzer pipeline', () => {
     expect(AnalyzeRequestSchema.safeParse({ rawText: 'Build an online store for our bakery.' }).success).toBe(true);
   });
 
-  test('enforces custom vague-term count and character limits', () => {
-    const validTerms = Array(30).fill('x'.repeat(60));
+  test('accepts industry template filters on analysis requests', () => {
     expect(
       AnalyzeRequestSchema.safeParse({
         rawText: 'Build an online store for our bakery.',
-        customVagueTerms: validTerms,
+        templateHint: 'ecommerce',
       }).success
     ).toBe(true);
-    expect(
-      AnalyzeRequestSchema.safeParse({
-        rawText: 'Build an online store for our bakery.',
-        customVagueTerms: [...validTerms, 'extra'],
-      }).success
-    ).toBe(false);
-    expect(
-      AnalyzeRequestSchema.safeParse({
-        rawText: 'Build an online store for our bakery.',
-        customVagueTerms: ['x'.repeat(61)],
-      }).success
-    ).toBe(false);
   });
 
   test('never promotes unparsed vague sentences to Confirmed in local-rules mode', () => {
@@ -330,11 +317,11 @@ describe('BriefReady analyzer pipeline', () => {
     );
   });
 
-  test('supports customVagueTerms and smart-quote normalization in verbatim verification', () => {
-    const rawText = "We need a pixel-perfect site where customers can view the team's menu.";
+  test('applies SaaS word filtering and smart-quote normalization in verbatim verification', () => {
+    const rawText = "We need a scalable site where customers can view the team's menu.";
     const result = mergeAndVerifyBrief({
       rawText,
-      customVagueTerms: ['pixel-perfect'],
+      templateHint: 'saas',
       llmExtraction: {
         projectTitle: 'Menu Site',
         clientSummary: 'Summary',
@@ -354,18 +341,22 @@ describe('BriefReady analyzer pipeline', () => {
     expect(result.items.some((i) => i.status === 'confirmed')).toBe(true);
     expect(
       result.items.some(
-        (i) => i.status === 'unclear' && i.quote?.toLowerCase() === 'pixel-perfect'
+        (i) => i.status === 'unclear' && i.quote?.toLowerCase() === 'scalable'
       )
     ).toBe(true);
   });
 
-  test('supports one-character custom vague terms accepted by the API schema', () => {
-    const result = mergeAndVerifyBrief({
-      rawText: 'We need X for the campaign.',
-      customVagueTerms: ['X'],
-    });
-    expect(
-      result.items.some((item) => item.status === 'unclear' && item.quote === 'X')
-    ).toBe(true);
+  test('filters industry-specific vague words by selected project type', () => {
+    const text = 'We need a scalable, high-converting platform with frictionless checkout.';
+    const autoTerms = detectVagueTerms(text, 'auto').map((item) => item.term);
+    const saasTerms = detectVagueTerms(text, 'saas').map((item) => item.term);
+    const marketingTerms = detectVagueTerms(text, 'marketing').map((item) => item.term);
+    const ecommerceTerms = detectVagueTerms(text, 'ecommerce').map((item) => item.term);
+
+    expect(autoTerms).not.toEqual(expect.arrayContaining(['scalable', 'high-converting', 'frictionless checkout']));
+    expect(saasTerms).toContain('scalable');
+    expect(saasTerms).not.toContain('frictionless checkout');
+    expect(marketingTerms).toContain('high-converting');
+    expect(ecommerceTerms).toEqual(expect.arrayContaining(['high-converting', 'frictionless checkout']));
   });
 });

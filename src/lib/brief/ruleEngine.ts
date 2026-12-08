@@ -221,7 +221,7 @@ export function inferProjectTitle(rawText: string): string {
   return 'Client Project Brief';
 }
 
-export function extractConfirmedByRules(rawText: string): RequirementItem[] {
+export function extractConfirmedByRules(rawText: string, templateHint = 'auto'): RequirementItem[] {
   const items: RequirementItem[] = [];
   const usedSpans: Array<{ start: number; end: number }> = [];
 
@@ -268,7 +268,7 @@ export function extractConfirmedByRules(rawText: string): RequirementItem[] {
     if (overlaps || isNegatedSpan(rawText, quoteStart, quoteEnd)) continue;
 
     const exactQuote = rawText.slice(quoteStart, quoteEnd).trim();
-    if (detectVagueTerms(exactQuote).length > 0) continue;
+    if (detectVagueTerms(exactQuote, templateHint).length > 0) continue;
 
     voIdx += 1;
     usedSpans.push({ start: quoteStart, end: quoteStart + exactQuote.length });
@@ -353,12 +353,12 @@ export function vagueMatchToRequirement(match: VagueMatch, idx: number): Require
 
 export function extractUnclearByRules(
   rawText: string,
-  customVagueTerms?: string[]
+  templateHint = 'auto'
 ): {
   items: RequirementItem[];
   buzzwordsCaught: number;
 } {
-  const vagueMatches = detectVagueTerms(rawText, customVagueTerms);
+  const vagueMatches = detectVagueTerms(rawText, templateHint);
   const items = vagueMatches.map((m, idx) => vagueMatchToRequirement(m, idx));
 
   // Also flag tentative / conditional scope phrases ("if possible", "maybe", "thinking about")

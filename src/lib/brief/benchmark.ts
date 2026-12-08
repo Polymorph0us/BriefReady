@@ -280,7 +280,7 @@ export async function runBenchmark(): Promise<void> {
   for (let index = 0; index < benchmarkCases.length; index += 1) {
     const benchmarkCase = benchmarkCases[index];
     const startedAt = performance.now();
-    const result = await extractWithLLM(benchmarkCase.text);
+    const result = await extractWithLLM(benchmarkCase.text, benchmarkCase.templateHint);
     const elapsedMs = performance.now() - startedAt;
     if (!result.extraction) {
       fallbacks += 1;

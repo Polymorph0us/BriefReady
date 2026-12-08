@@ -33,20 +33,20 @@ describe('POST /api/analyze', () => {
     expect(json.mode).toBe('local-rules');
   });
 
-  test('applies valid custom vague terms in local mode', async () => {
+  test('applies the selected industry word filter in local mode', async () => {
     const req = new Request('http://localhost:3000/api/analyze', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.21' },
       body: JSON.stringify({
-        rawText: 'We need a future-ready web portal for our staff.',
-        customVagueTerms: ['future-ready'],
+        rawText: 'We need a scalable web portal for our staff.',
+        templateHint: 'saas',
       }),
     });
 
     const res = await POST(req);
     const json = await res.json();
     expect(res.status).toBe(200);
-    expect(json.items.some((item: { quote?: string; status: string }) => item.status === 'unclear' && item.quote === 'future-ready')).toBe(true);
+    expect(json.items.some((item: { quote?: string; status: string }) => item.status === 'unclear' && item.quote === 'scalable')).toBe(true);
   });
 
   test('returns 400 on malformed JSON body', async () => {

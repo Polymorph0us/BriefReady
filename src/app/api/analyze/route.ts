@@ -64,14 +64,13 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { rawText, templateHint, customVagueTerms } = parsed.data;
-    const llmResult = await extractWithLLM(rawText, customVagueTerms);
+    const { rawText, templateHint } = parsed.data;
+    const llmResult = await extractWithLLM(rawText, templateHint);
     const warnings = llmResult.warning ? [llmResult.warning] : [];
 
     const brief = mergeAndVerifyBrief({
       rawText,
       templateHint,
-      customVagueTerms,
       llmExtraction: llmResult.extraction,
       warnings,
     });

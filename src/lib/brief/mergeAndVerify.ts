@@ -102,14 +102,13 @@ function isHighConfidenceFalsePositive(
 export function mergeAndVerifyBrief(params: {
   rawText: string;
   templateHint?: string;
-  customVagueTerms?: string[];
   llmExtraction?: LLMExtraction | null;
   warnings?: string[];
 }): BriefAnalysis {
-  const { rawText, templateHint, customVagueTerms, llmExtraction } = params;
+  const { rawText, templateHint, llmExtraction } = params;
   const warnings = [...(params.warnings ?? [])];
 
-  const ruleUnclear = extractUnclearByRules(rawText, customVagueTerms);
+  const ruleUnclear = extractUnclearByRules(rawText, templateHint);
   const retainedRuleUnclear = llmExtraction
     ? ruleUnclear.items.filter(
         (item) =>
@@ -237,7 +236,7 @@ export function mergeAndVerifyBrief(params: {
     }
   } else {
     // Pure local rule engine mode
-    const ruleConfirmed = extractConfirmedByRules(rawText);
+    const ruleConfirmed = extractConfirmedByRules(rawText, templateHint);
     const ruleMissing = extractMissingByRules(rawText, templateHint);
 
     // Final safety check on rule-confirmed items too

@@ -135,7 +135,7 @@ async function readProviderError(response: Response, apiKey: string, rawText: st
  */
 export async function extractWithLLM(
   rawText: string,
-  customVagueTerms?: string[]
+  templateHint = 'auto'
 ): Promise<LLMResult> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
@@ -147,7 +147,7 @@ export async function extractWithLLM(
 
   const baseUrl = (process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
   const model = process.env.LLM_MODEL || 'openai/gpt-oss-20b';
-  const vagueTermCandidates = detectVagueTerms(rawText, customVagueTerms).map(
+  const vagueTermCandidates = detectVagueTerms(rawText, templateHint).map(
     ({ term, quote, quoteStart, quoteEnd }) => ({ term, quote, quoteStart, quoteEnd })
   );
 

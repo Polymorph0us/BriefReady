@@ -35,7 +35,7 @@ Instead of extrapolating unstated requirements, BriefReady separates every point
 - **Request Input Canvas (`src/components/PasteCanvas.tsx`):**
   - Raw text input (10 to 10,000 characters) with live character counter and validation.
   - Pre-loaded sample inquiries (Artisanal Bakery, Fitness Coaching Portal, Law Firm Redesign).
-  - Domain template hints (`Auto`, `E-Commerce`, `SaaS`, `Marketing`) to guide missing-decision checks.
+  - Domain template hints (`Auto`, `E-Commerce`, `SaaS`, `Marketing`) to guide missing-decision checks and select matching vague-word filters.
   - Transparent processing and storage disclosure.
 - **Dual-View Audit Workspace (`src/components/DualViewWorkspace.tsx`, `src/components/RawTextViewer.tsx`):**
   - Side-by-side layout linking the original client text with interactive requirement cards (`Confirmed`, `Unclear`, `Missing (TBC)`).
@@ -44,6 +44,7 @@ Instead of extrapolating unstated requirements, BriefReady separates every point
 - **Deterministic NLP and Ambiguity Engine (`src/lib/brief/vagueTerms.ts`, `src/lib/brief/ruleEngine.ts`):**
   - Dictionary of 128 subjective terms across 5 categories (`Design`, `Scope`, `Timeline`, `Technical`, `UX`) with ±20-character false-positive context filtering (e.g., ignoring `Modern` in `Modern Warfare`).
   - Tentative-scope phrase detection (e.g., `if possible`, `maybe`, `nice to have`).
+  - Shared vague-word filtering plus selected-type dictionaries for SaaS, marketing, and E-Commerce; `Auto` uses shared terms only.
   - Multi-match confirmed pattern extraction; unparsed requirement sentences are routed to `Unclear` rather than silently confirmed.
   - Deterministic missing-decision checks (payments, delivery, content ownership, launch date, authentication/roles, budget).
 - **Hybrid LLM Extraction and Verification (`src/lib/brief/llmExtractor.ts`, `src/lib/brief/mergeAndVerify.ts`):**

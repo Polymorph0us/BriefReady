@@ -11,10 +11,9 @@ describe('useBriefStore synchronization & Zero Silent Assumptions', () => {
     });
     useBriefStore.setState({
       rawText: brief.rawText,
+      templateHint: 'auto',
       currentBrief: brief,
       history: [brief],
-      vagueTermTemplates: [],
-      selectedVagueTermTemplateId: null,
       activeHighlightId: null,
       activeTab: 'brief',
       isAnalyzing: false,
@@ -106,45 +105,23 @@ describe('useBriefStore synchronization & Zero Silent Assumptions', () => {
     expect(useBriefStore.getState().isAnalyzing).toBe(false);
   });
 
-  test('saves, selects, deletes custom term templates, and preserves existing history', () => {
-    const initial = useBriefStore.getState();
-    const initialHistory = initial.history;
-    expect(initial.selectedVagueTermTemplateId).toBeNull();
-    const templateId = initial.saveVagueTermTemplate('Agency terms', ['future-ready', 'premium']);
-    expect(templateId).toBeTruthy();
-    expect(useBriefStore.getState().selectedVagueTermTemplateId).toBe(templateId);
-    expect(useBriefStore.getState().vagueTermTemplates[0].terms).toEqual(['future-ready', 'premium']);
-
-    useBriefStore.getState().selectVagueTermTemplate(null);
-    expect(useBriefStore.getState().selectedVagueTermTemplateId).toBeNull();
-    useBriefStore.getState().selectVagueTermTemplate(templateId);
-    expect(useBriefStore.getState().history).toBe(initialHistory);
-
-    useBriefStore.getState().deleteVagueTermTemplate(templateId!);
-    expect(useBriefStore.getState().vagueTermTemplates).toHaveLength(0);
-    expect(useBriefStore.getState().selectedVagueTermTemplateId).toBeNull();
-    expect(useBriefStore.getState().history).toBe(initialHistory);
-  });
-
-  test('applies selected custom terms in browser fallback and sends them to the API', async () => {
+  test('uses the selected industry word filter in browser fallback and API requests', async () => {
     global.fetch = jest.fn().mockRejectedValue(new Error('offline')) as unknown as typeof fetch;
-    useBriefStore.setState({ rawText: 'We need a future-ready client portal for our team.' });
-    useBriefStore.getState().saveVagueTermTemplate('Custom', ['future-ready']);
+    useBriefStore.setState({
+      rawText: 'We need a scalable web portal for our team.',
+      templateHint: 'saas',
+    });
 
     await useBriefStore.getState().analyzeRawText();
 
     expect(
       useBriefStore.getState().currentBrief?.items.some(
-        (item) => item.status === 'unclear' && item.quote === 'future-ready'
+        (item) => item.status === 'unclear' && item.quote === 'scalable'
       )
     ).toBe(true);
     const requestBody = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body as string);
-    expect(requestBody.customVagueTerms).toEqual(['future-ready']);
-  });
-
-  test('rejects custom templates outside API term limits', () => {
-    expect(useBriefStore.getState().saveVagueTermTemplate('Too many', Array(31).fill('term'))).toBeNull();
-    expect(useBriefStore.getState().saveVagueTermTemplate('Too long', ['x'.repeat(61)])).toBeNull();
+    expect(requestBody.templateHint).toBe('saas');
+    expect(requestBody).not.toHaveProperty('customVagueTerms');
   });
 
   test('updateItem syncs deliverable title and question text', () => {

@@ -44,6 +44,20 @@ describe('extractWithLLM resilience & prompt isolation', () => {
     expect(body.response_format.json_schema.strict).toBe(true);
   });
 
+  test('sends only vague-word candidates matching the selected industry filter', async () => {
+    process.env.GROQ_API_KEY = 'test-key';
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 }) as unknown as typeof fetch;
+
+    const text = 'Build scalable SaaS software with a high-converting checkout.';
+    await extractWithLLM(text, 'saas');
+
+    const body = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body as string);
+    const userContent = body.messages[1].content as string;
+    const candidates = JSON.parse(userContent.slice(userContent.lastIndexOf('\n') + 1));
+    expect(candidates.map((candidate: { term: string }) => candidate.term)).toContain('scalable');
+    expect(candidates.map((candidate: { term: string }) => candidate.term)).not.toContain('high-converting');
+  });
+
   test('wraps rawText in <client_request> delimiters and falls back on HTTP 500', async () => {
     process.env.GROQ_API_KEY = 'test-key';
     const mockFetch = jest.fn().mockResolvedValue({
