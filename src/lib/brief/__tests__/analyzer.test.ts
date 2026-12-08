@@ -2,6 +2,7 @@ import { detectVagueTerms, VAGUE_TERM_RULES } from '../vagueTerms';
 import { mergeAndVerifyBrief } from '../mergeAndVerify';
 import { SAMPLE_REQUESTS } from '../samples';
 import { AnalyzeRequestSchema } from '../schema';
+import { extractMissingByRules } from '../ruleEngine';
 
 describe('BriefReady analyzer pipeline', () => {
   test('vague-term dictionary covers 100+ subjective buzzwords', () => {
@@ -88,6 +89,52 @@ describe('BriefReady analyzer pipeline', () => {
     expect(result.deliverables).toHaveLength(1);
   });
 
+  test('reserves critical priority for missing questions supported by nearby client context', () => {
+    const extraction = {
+      projectTitle: 'Law Firm Website',
+      clientSummary: 'Informational redesign.',
+      confirmed: [],
+      unclear: [],
+      vagueTermVerdicts: [],
+      missing: [
+        {
+          title: 'Payment gateway',
+          category: 'Payments' as const,
+          reason: 'Payment details are unknown.',
+          question: 'Which payment gateway is needed?',
+          priority: 'high' as const,
+        },
+      ],
+    };
+    const ordinary = mergeAndVerifyBrief({
+      rawText: 'Please redesign our law firm informational website.',
+      llmExtraction: extraction,
+    });
+    expect(ordinary.questions.find((question) => question.question.includes('payment'))?.priority).toBe('medium');
+
+    const critical = mergeAndVerifyBrief({
+      rawText: 'Payment gateway is critical to launch; the site cannot accept orders without it.',
+      llmExtraction: extraction,
+    });
+    expect(critical.questions.find((question) => question.question.includes('payment'))?.priority).toBe('high');
+  });
+
+  test('does not add payment or photography checks from project type alone', () => {
+    const informationalSite = extractMissingByRules(
+      'Build an informational website for our law firm.',
+      'ecommerce'
+    );
+    expect(informationalSite.map((item) => item.id)).not.toContain('missing-payment');
+    expect(informationalSite.map((item) => item.id)).not.toContain('missing-content');
+
+    const onlineStore = extractMissingByRules(
+      'Build a product catalog and online checkout for our bakery; we need product photography.',
+      'ecommerce'
+    );
+    expect(onlineStore.map((item) => item.id)).toContain('missing-payment');
+    expect(onlineStore.map((item) => item.id)).toContain('missing-content');
+  });
+
   test('enforces rawText length constraints (10..10000 chars)', () => {
     expect(AnalyzeRequestSchema.safeParse({ rawText: 'too short' }).success).toBe(false);
     expect(AnalyzeRequestSchema.safeParse({ rawText: 'a'.repeat(10001) }).success).toBe(false);
@@ -144,8 +191,9 @@ describe('BriefReady analyzer pipeline', () => {
       .filter((i) => i.status === 'missing')
       .map((i) => i.category);
     expect(missingCategories).toEqual(
-      expect.arrayContaining(['Payments', 'Fulfillment', 'Timeline'])
+      expect.arrayContaining(['Payments', 'Timeline'])
     );
+    expect(missingCategories).not.toContain('Fulfillment');
   });
 
   test('ignores negated vague terms and negated confirmed patterns', () => {

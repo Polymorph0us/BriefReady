@@ -142,7 +142,7 @@ const MISSING_CHECKS: MissingCheck[] = [
     satisfiedIf: /\b(stripe|paypal|square|razorpay|shopify\s+payments|apple\s+pay|cash\s+on\s+delivery|offline\s+payment|invoice)\b/i,
     reason: 'Transactional flow mentioned without specifying a payment processor or accepted payment methods.',
     question: 'Which payment gateway(s) do you want to support (e.g., Stripe, PayPal, Apple Pay, or pay-on-pickup)?',
-    priority: 'high',
+    priority: 'medium',
   },
   {
     id: 'missing-delivery',
@@ -153,13 +153,13 @@ const MISSING_CHECKS: MissingCheck[] = [
     satisfiedIf: /\b(radius|zip\s*code|miles|km|fedex|ups|usps|in-store\s+pickup|courier|delivery\s+fee)\b/i,
     reason: 'Delivery was requested, but zones, fees, lead times, and pickup options are unstated.',
     question: 'What are your delivery rules (local radius or zip codes, delivery fees, minimum order, and in-store pickup options)?',
-    priority: 'high',
+    priority: 'medium',
   },
   {
     id: 'missing-content',
     title: 'Content, photography & product copy ownership (TBC)',
     category: 'Content',
-    appliesIf: /./,
+    appliesIf: /\b(product|menu|portfolio|gallery|team|staff|food|dish|catalog(?:ue)?|brand|image|photo|copy|content)\b/i,
     templates: ['ecommerce', 'marketing'],
     satisfiedIf: /\b(we\s+will\s+provide\s+(?:photos|copy|images)|copy\s+is\s+ready|photos\s+ready|brand\s+assets\s+provided)\b/i,
     reason: 'No mention of who supplies product photos, menu/page copy, or brand guidelines.',
@@ -175,7 +175,7 @@ const MISSING_CHECKS: MissingCheck[] = [
     satisfiedIf: /\b(january|february|march|april|june|july|august|september|october|november|december|\d{1,2}\/\d{1,2}|\d+\s+weeks?|\d+\s+months?|q[1-4]\s+20\d{2})\b|\b(?:in|by|before|after|during|until|starting|from|target(?:ing)?|date\s+is|launch\s+is)\s+may\b|\bmay\s+(?:\d{1,2}(?:st|nd|rd|th)?|20\d{2})\b|\b\d{1,2}(?:st|nd|rd|th)?\s+may(?:\s+20\d{2})?\b/i,
     reason: 'No concrete calendar date or milestone schedule is stated in the request.',
     question: 'What specific target launch date are you aiming for, and are there key review milestones along the way?',
-    priority: 'high',
+    priority: 'medium',
   },
   {
     id: 'missing-auth',
@@ -400,8 +400,8 @@ export function extractMissingByRules(rawText: string, templateHint?: string): R
   const missing: RequirementItem[] = [];
   const useTemplate = templateHint && templateHint !== 'auto';
   for (const check of MISSING_CHECKS) {
-    const matchesTemplate = useTemplate && check.templates?.includes(templateHint);
-    if ((matchesTemplate || check.appliesIf.test(rawText)) && !check.satisfiedIf.test(rawText)) {
+    const matchesTemplate = !useTemplate || !check.templates || check.templates.includes(templateHint);
+    if (matchesTemplate && check.appliesIf.test(rawText) && !check.satisfiedIf.test(rawText)) {
       missing.push({
         id: check.id,
         title: check.title,

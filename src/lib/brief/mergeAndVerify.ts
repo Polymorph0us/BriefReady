@@ -21,6 +21,36 @@ import { isNegatedSpan } from './vagueTerms';
 
 export const FALSE_POSITIVE_CONFIDENCE_THRESHOLD = 0.8;
 
+function keepHighPriorityOnlyWithContext(
+  rawText: string,
+  priority: 'high' | 'medium' | 'low',
+  title: string,
+  question: string
+): 'high' | 'medium' | 'low' {
+  if (priority !== 'high') return priority;
+  const contextPatterns = [
+    /\b(payment|checkout|stripe|paypal|gateway|subscription|transaction)\b/i,
+    /\b(security|secure|privacy|personal data|sensitive data|compliance|account|login)\b/i,
+    /\b(photo|photography|image|copy|content|brand asset)\b/i,
+    /\b(launch|deadline|deliver|date|timeline|milestone)\b/i,
+    /\b(delivery|shipping|pickup|fulfillment)\b/i,
+    /\b(budget|cost|price|pricing|quote)\b/i,
+  ];
+  const topicPattern = contextPatterns.find((pattern) => pattern.test(`${title} ${question}`));
+  if (!topicPattern) return 'medium';
+
+  const text = rawText.toLowerCase();
+  const topicMatch = topicPattern.exec(text);
+  if (!topicMatch) return 'medium';
+  const start = Math.max(0, topicMatch.index - 70);
+  const end = Math.min(text.length, topicMatch.index + topicMatch[0].length + 70);
+  return /\b(critical|blocker|blocking|must[- ]have|essential|cannot launch without|legally required|urgent)\b/i.test(
+    text.slice(start, end)
+  )
+    ? 'high'
+    : 'medium';
+}
+
 function normalizeQuotesAndSpaces(value: string): string {
   return value
     .replace(/[\u2018\u2019]/g, "'")
@@ -162,7 +192,7 @@ export function mergeAndVerifyBrief(params: {
             'Demoted from Confirmed: quote did not match the original client text verbatim. Verify manually before scoping.',
           question: `Could you confirm whether "${entry.title}" is required in this release?`,
           confidence: 0.4,
-          priority: 'high',
+          priority: 'medium',
           demotedFromConfirmed: true,
         });
       }
@@ -198,7 +228,7 @@ export function mergeAndVerifyBrief(params: {
         reason: entry.reason,
         question: entry.question,
         confidence: entry.confidence,
-        priority: entry.priority,
+        priority: keepHighPriorityOnlyWithContext(rawText, entry.priority, entry.title, entry.question),
       });
     });
 
@@ -227,7 +257,7 @@ export function mergeAndVerifyBrief(params: {
         category: entry.category,
         reason: entry.reason,
         question: entry.question,
-        priority: entry.priority,
+        priority: keepHighPriorityOnlyWithContext(rawText, entry.priority, entry.title, entry.question),
       });
     });
 
@@ -262,7 +292,7 @@ export function mergeAndVerifyBrief(params: {
           status: 'unclear',
           demotedFromConfirmed: true,
           reason: 'Quote verification failed — verify against raw text.',
-          priority: 'high',
+          priority: 'medium',
         });
       }
     }

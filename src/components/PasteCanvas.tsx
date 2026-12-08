@@ -1,6 +1,7 @@
 'use client';
 
-import { ArrowRight, Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Filter, Loader2 } from 'lucide-react';
 import { SAMPLE_REQUESTS } from '@/lib/brief/samples';
 import { useBriefStore } from '@/store/useBriefStore';
 
@@ -18,6 +19,7 @@ export function PasteCanvas() {
     theme,
   } = useBriefStore();
   const isDark = theme === 'dark';
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const charCount = rawText.length;
   const isOverLimit = charCount > 10000;
@@ -71,53 +73,66 @@ export function PasteCanvas() {
             ))}
           </div>
 
-          <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
-            {(
-              [
-                { id: 'auto', label: 'Auto' },
-                { id: 'ecommerce', label: 'E-Commerce' },
-                { id: 'saas', label: 'SaaS' },
-                { id: 'marketing', label: 'Marketing' },
-              ] as const
-            ).map((tpl) => (
-              <button
-                key={tpl.id}
-                type="button"
-                onClick={() => setTemplateHint(tpl.id)}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
-                  templateHint === tpl.id
-                    ? isDark
-                      ? 'bg-[#102B23] text-white'
-                      : 'bg-white text-slate-900 shadow-2xs'
-                    : isDark
-                      ? 'text-slate-400 hover:text-slate-200'
-                      : 'text-slate-600 hover:text-slate-900'
-                }`}
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Open filters"
+              aria-expanded={filtersOpen}
+              aria-controls="brief-filters"
+              title="Filters"
+              onClick={() => setFiltersOpen((open) => !open)}
+              className={`rounded-lg p-2 transition-colors ${isDark ? 'text-slate-300 hover:bg-slate-800 hover:text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
+            >
+              <Filter className="h-4 w-4" aria-hidden="true" />
+            </button>
+            {filtersOpen && (
+              <div
+                id="brief-filters"
+                className={`absolute right-0 top-full z-20 mt-2 w-64 rounded-xl border p-3 shadow-lg ${isDark ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white'}`}
               >
-                {tpl.label}
-              </button>
-            ))}
+                <p className={`mb-2 text-[11px] font-semibold uppercase tracking-wide ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Project type</p>
+                <div className="grid grid-cols-2 gap-1">
+                  {(
+                    [
+                      { id: 'auto', label: 'Auto' },
+                      { id: 'ecommerce', label: 'E-Commerce' },
+                      { id: 'saas', label: 'SaaS' },
+                      { id: 'marketing', label: 'Marketing' },
+                    ] as const
+                  ).map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => setTemplateHint(tpl.id)}
+                      className={`rounded-md px-2 py-1.5 text-left text-xs transition-colors ${templateHint === tpl.id ? 'bg-[#147D5C] text-white' : isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-700 hover:bg-slate-100'}`}
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
+                </div>
+                <p className={`mb-2 mt-4 text-[11px] font-semibold uppercase tracking-wide ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Vague-word filter</p>
+                <div className="grid gap-1">
+                  {(
+                    [
+                      { id: 'auto', label: 'Automatic: match project type' },
+                      { id: 'ecommerce', label: 'Manual: E-Commerce words' },
+                      { id: 'saas', label: 'Manual: SaaS words' },
+                      { id: 'marketing', label: 'Manual: Marketing words' },
+                    ] as const
+                  ).map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => setVagueTermFilter(option.id)}
+                      className={`rounded-md px-2 py-1.5 text-left text-xs transition-colors ${vagueTermFilter === option.id ? 'bg-[#147D5C] text-white' : isDark ? 'text-slate-300 hover:bg-slate-800' : 'text-slate-700 hover:bg-slate-100'}`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-
-        <div className={`-mt-1 mb-4 flex flex-wrap items-center justify-between gap-2 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-          <label htmlFor="vague-term-filter" className="font-medium">Vague-word filter</label>
-          <select
-            id="vague-term-filter"
-            value={vagueTermFilter}
-            onChange={(event) => setVagueTermFilter(event.target.value as typeof vagueTermFilter)}
-            className={`rounded-lg border px-2.5 py-1.5 text-xs ${isDark ? 'border-slate-700 bg-slate-900 text-slate-200' : 'border-slate-200 bg-white text-slate-700'}`}
-          >
-            <option value="auto">Automatic: match project type</option>
-            <option value="ecommerce">Manual: E-Commerce words</option>
-            <option value="saas">Manual: SaaS words</option>
-            <option value="marketing">Manual: Marketing words</option>
-          </select>
-          <span>
-            Active: {vagueTermFilter === 'auto'
-              ? templateHint === 'auto' ? 'all word sets' : `${templateHint} words`
-              : `${vagueTermFilter} words (manual override)`}
-          </span>
         </div>
 
         <textarea
