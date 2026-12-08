@@ -30,7 +30,7 @@ export function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
           <div>
             <h2 className="text-base font-semibold">Local Session History</h2>
             <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              Stored privately in your browser — no account or database.
+              Brief history stays in this browser. Pasted requests go to the BriefReady server and, if configured, Groq.
             </p>
           </div>
           <div className="flex items-center gap-2">
