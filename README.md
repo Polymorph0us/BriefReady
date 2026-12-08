@@ -47,7 +47,7 @@ Instead of extrapolating unstated requirements, BriefReady separates every point
   - Multi-match confirmed pattern extraction; unparsed requirement sentences are routed to `Unclear` rather than silently confirmed.
   - Deterministic missing-decision checks (payments, delivery, content ownership, launch date, authentication/roles, budget).
 - **Hybrid LLM Extraction and Verification (`src/lib/brief/llmExtractor.ts`, `src/lib/brief/mergeAndVerify.ts`):**
-  - Groq `openai/gpt-oss-20b` integration using strict JSON Schema and Zod validation.
+  - Groq `openai/gpt-oss-20b` integration using best-effort JSON Schema and Zod validation.
   - 5,000 ms `AbortController` timeout with automatic fallback to `local-rules` mode.
   - Merges LLM output with deterministic vague-term and missing-decision checks so template hints apply in both modes.
 - **Interactive Brief Editing and Synchronization (`src/store/useBriefStore.ts`, `src/components/RequirementCard.tsx`):**
@@ -104,7 +104,7 @@ sequenceDiagram
     API->>API: Check IP rate limit (429) & 32 KB body cap (413)
     API->>API: Validate rawText (10..10,000 chars) via Zod
     alt GROQ_API_KEY configured
-        API->>LLM: Send <client_request> with strict JSON Schema (5s timeout)
+        API->>LLM: Send <client_request> with JSON Schema (5s timeout)
         LLM-->>API: Structured JSON or timeout/error fallback
     end
     API->>Merge: Combine LLM output (if any) + ruleEngine + vagueTerms
@@ -126,7 +126,7 @@ sequenceDiagram
 | UI & Styling | React 19, Tailwind CSS v4, Lucide Icons | Enables rapid, responsive split-pane layouts, dark/light theming, and print-specific CSS (`@media print`) without heavy UI component library overhead. |
 | State Management | Zustand (`persist` middleware) | Minimal boilerplate for synchronizing edits across the raw text highlighter, requirement cards, deliverables checklist, and `localStorage` session history. |
 | Validation | Zod | Single source of truth for runtime validation of API inputs, Groq JSON responses, and synthesized brief payloads, paired with full TypeScript type inference. |
-| AI Extraction | Groq `openai/gpt-oss-20b` (`json_schema`, strict mode) | Enforces schema-compliant structured outputs, bounded by a 5-second `AbortController` timeout. |
+| AI Extraction | Groq `openai/gpt-oss-20b` (`json_schema`, best-effort mode) | Validates structured output with Zod, bounded by a 5-second `AbortController` timeout. |
 | Testing & Linting | Jest (`ts-jest`), ESLint 9 (`eslint-config-next`) | Fast unit and route-handler testing in Node alongside React 19 and Next.js static analysis. |
 
 ---

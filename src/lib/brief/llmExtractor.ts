@@ -14,7 +14,7 @@ Never invent specs, product counts, tech stacks, or timelines that are not in th
 
 const JSON_SCHEMA = {
   name: 'brief_extraction',
-  strict: true,
+  strict: false,
   schema: {
     type: 'object',
     additionalProperties: false,
@@ -127,7 +127,7 @@ async function readProviderError(response: Response, apiKey: string, rawText: st
 }
 
 /**
- * Calls Groq with strict JSON Schema and a 5-second timeout.
+ * Calls Groq with best-effort JSON Schema and a 5-second timeout.
  * Returns null cleanly if no API key is configured or on timeout/error so the
  * local rule engine can fulfill the request without stalling.
  */

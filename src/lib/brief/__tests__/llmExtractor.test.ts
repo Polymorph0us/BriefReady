@@ -39,7 +39,7 @@ describe('extractWithLLM resilience & prompt isolation', () => {
     );
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.model).toBe('openai/gpt-oss-20b');
-    expect(body.response_format.json_schema.strict).toBe(true);
+    expect(body.response_format.json_schema.strict).toBe(false);
   });
 
   test('wraps rawText in <client_request> delimiters and falls back on HTTP 500', async () => {
@@ -145,15 +145,15 @@ describe('extractWithLLM resilience & prompt isolation', () => {
     const result = await extractWithLLM(rawText);
     const sentBody = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     const userContent = sentBody.messages[1].content as string;
-    const strictSchema = sentBody.response_format.json_schema;
+    const responseSchema = sentBody.response_format.json_schema;
 
     expect(result.extraction?.vagueTermVerdicts).toEqual(extraction.vagueTermVerdicts);
     expect(userContent).toContain(`"quoteStart":${firstStart}`);
     expect(userContent).toContain(`"quoteEnd":${firstStart + 'modern'.length}`);
-    expect(strictSchema.strict).toBe(true);
-    expect(strictSchema.schema.required).toContain('vagueTermVerdicts');
-    expect(strictSchema.schema.properties.vagueTermVerdicts.items.required).toContain('quoteStart');
-    expect(strictSchema.schema.properties.unclear.items.required).toContain('quoteEnd');
+    expect(responseSchema.strict).toBe(false);
+    expect(responseSchema.schema.required).toContain('vagueTermVerdicts');
+    expect(responseSchema.schema.properties.vagueTermVerdicts.items.required).toContain('quoteStart');
+    expect(responseSchema.schema.properties.unclear.items.required).toContain('quoteEnd');
   });
 
   test('falls back cleanly on AbortError timeout', async () => {
