@@ -2,12 +2,12 @@ import { performance } from 'node:perf_hooks';
 import { mergeAndVerifyBrief } from './mergeAndVerify';
 import { extractWithLLM } from './llmExtractor';
 import cases from '../../../benchmarks/cases.json';
-import { RequirementCategory, RequirementItem, RequirementStatus } from './schema';
+import { RequirementCategory, RequirementItem, RequirementStatus, VagueTermFilter } from './schema';
 
 export interface BenchmarkCase {
   id: string;
   split: 'tuning' | 'holdout';
-  templateHint: string;
+  templateHint: VagueTermFilter;
   text: string;
   expected: Record<RequirementStatus, string[]>;
 }
@@ -259,6 +259,7 @@ export async function runBenchmark(): Promise<void> {
     const brief = mergeAndVerifyBrief({
       rawText: benchmarkCase.text,
       templateHint: benchmarkCase.templateHint,
+      vagueTermFilter: benchmarkCase.templateHint,
     });
     localResults.push({
       benchmarkCase,
@@ -290,6 +291,7 @@ export async function runBenchmark(): Promise<void> {
       const brief = mergeAndVerifyBrief({
         rawText: benchmarkCase.text,
         templateHint: benchmarkCase.templateHint,
+        vagueTermFilter: benchmarkCase.templateHint,
         llmExtraction: result.extraction,
       });
       llmResults.push({

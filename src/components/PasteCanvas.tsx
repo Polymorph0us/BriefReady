@@ -10,6 +10,8 @@ export function PasteCanvas() {
     setRawText,
     templateHint,
     setTemplateHint,
+    vagueTermFilter,
+    setVagueTermFilter,
     analyzeRawText,
     isAnalyzing,
     error,
@@ -98,11 +100,25 @@ export function PasteCanvas() {
           </div>
         </div>
 
-        <p className={`-mt-1 mb-4 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-          Vague-word filter: {templateHint === 'auto' ? 'common project terms' :
-            templateHint === 'ecommerce' ? 'E-Commerce terms' :
-              templateHint === 'saas' ? 'SaaS terms' : 'Marketing terms'}
-        </p>
+        <div className={`-mt-1 mb-4 flex flex-wrap items-center justify-between gap-2 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          <label htmlFor="vague-term-filter" className="font-medium">Vague-word filter</label>
+          <select
+            id="vague-term-filter"
+            value={vagueTermFilter}
+            onChange={(event) => setVagueTermFilter(event.target.value as typeof vagueTermFilter)}
+            className={`rounded-lg border px-2.5 py-1.5 text-xs ${isDark ? 'border-slate-700 bg-slate-900 text-slate-200' : 'border-slate-200 bg-white text-slate-700'}`}
+          >
+            <option value="auto">Automatic: match project type</option>
+            <option value="ecommerce">Manual: E-Commerce words</option>
+            <option value="saas">Manual: SaaS words</option>
+            <option value="marketing">Manual: Marketing words</option>
+          </select>
+          <span>
+            Active: {vagueTermFilter === 'auto'
+              ? templateHint === 'auto' ? 'all word sets' : `${templateHint} words`
+              : `${vagueTermFilter} words (manual override)`}
+          </span>
+        </div>
 
         <textarea
           value={rawText}

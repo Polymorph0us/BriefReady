@@ -1,4 +1,4 @@
-import { Priority, RequirementCategory } from './schema';
+import { Priority, RequirementCategory, VagueTermFilter } from './schema';
 
 export interface VagueTermRule {
   term: string;
@@ -284,10 +284,11 @@ export function isNegatedSpan(rawText: string, matchStart: number, matchEnd: num
  * Scans raw client text for subjective/vague buzzwords, recording exact offsets
  * and filtering known false positives (e.g., "Modern Warfare") and negated phrases.
  */
-export function detectVagueTerms(rawText: string, templateHint = 'auto'): VagueMatch[] {
+export function detectVagueTerms(rawText: string, templateHint: VagueTermFilter = 'auto'): VagueMatch[] {
   const matches: VagueMatch[] = [];
   const filteredRules = VAGUE_TERM_RULES.filter(
-    (rule) => !rule.templates || rule.templates.includes(templateHint as 'ecommerce' | 'saas' | 'marketing')
+    (rule) =>
+      templateHint === 'auto' || !rule.templates || rule.templates.includes(templateHint)
   );
 
   // Sort longest phrases first so "simple to use" claims its span before "simple".

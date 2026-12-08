@@ -1,4 +1,4 @@
-import { LLMExtraction, LLMExtractionSchema } from './schema';
+import { LLMExtraction, LLMExtractionSchema, VagueTermFilter } from './schema';
 import { detectVagueTerms } from './vagueTerms';
 
 const LLM_TIMEOUT_MS = 15_000;
@@ -135,7 +135,7 @@ async function readProviderError(response: Response, apiKey: string, rawText: st
  */
 export async function extractWithLLM(
   rawText: string,
-  templateHint = 'auto'
+  vagueTermFilter: VagueTermFilter = 'auto'
 ): Promise<LLMResult> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
@@ -147,7 +147,7 @@ export async function extractWithLLM(
 
   const baseUrl = (process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
   const model = process.env.LLM_MODEL || 'openai/gpt-oss-20b';
-  const vagueTermCandidates = detectVagueTerms(rawText, templateHint).map(
+  const vagueTermCandidates = detectVagueTerms(rawText, vagueTermFilter).map(
     ({ term, quote, quoteStart, quoteEnd }) => ({ term, quote, quoteStart, quoteEnd })
   );
 

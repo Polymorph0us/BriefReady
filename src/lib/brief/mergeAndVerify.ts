@@ -4,6 +4,8 @@ import {
   LLMExtraction,
   RequirementItem,
   VagueTermVerdict,
+  VagueTermFilter,
+  VagueTermFilterSchema,
 } from './schema';
 import {
   buildDeliverablesFromConfirmed,
@@ -102,13 +104,17 @@ function isHighConfidenceFalsePositive(
 export function mergeAndVerifyBrief(params: {
   rawText: string;
   templateHint?: string;
+  vagueTermFilter?: VagueTermFilter;
   llmExtraction?: LLMExtraction | null;
   warnings?: string[];
 }): BriefAnalysis {
   const { rawText, templateHint, llmExtraction } = params;
+  const parsedHintFilter = VagueTermFilterSchema.safeParse(templateHint);
+  const vagueTermFilter =
+    params.vagueTermFilter ?? (parsedHintFilter.success ? parsedHintFilter.data : 'auto');
   const warnings = [...(params.warnings ?? [])];
 
-  const ruleUnclear = extractUnclearByRules(rawText, templateHint);
+  const ruleUnclear = extractUnclearByRules(rawText, vagueTermFilter);
   const retainedRuleUnclear = llmExtraction
     ? ruleUnclear.items.filter(
         (item) =>
@@ -236,7 +242,7 @@ export function mergeAndVerifyBrief(params: {
     }
   } else {
     // Pure local rule engine mode
-    const ruleConfirmed = extractConfirmedByRules(rawText, templateHint);
+    const ruleConfirmed = extractConfirmedByRules(rawText, vagueTermFilter);
     const ruleMissing = extractMissingByRules(rawText, templateHint);
 
     // Final safety check on rule-confirmed items too

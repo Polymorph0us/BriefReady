@@ -12,6 +12,7 @@ describe('useBriefStore synchronization & Zero Silent Assumptions', () => {
     useBriefStore.setState({
       rawText: brief.rawText,
       templateHint: 'auto',
+      vagueTermFilter: 'auto',
       currentBrief: brief,
       history: [brief],
       activeHighlightId: null,
@@ -121,7 +122,28 @@ describe('useBriefStore synchronization & Zero Silent Assumptions', () => {
     ).toBe(true);
     const requestBody = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body as string);
     expect(requestBody.templateHint).toBe('saas');
+    expect(requestBody.vagueTermFilter).toBe('saas');
     expect(requestBody).not.toHaveProperty('customVagueTerms');
+  });
+
+  test('allows a manual word-filter override independent of the project type', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new Error('offline')) as unknown as typeof fetch;
+    useBriefStore.setState({
+      rawText: 'We need a scalable web portal for our team.',
+      templateHint: 'ecommerce',
+      vagueTermFilter: 'saas',
+    });
+
+    await useBriefStore.getState().analyzeRawText();
+
+    expect(
+      useBriefStore.getState().currentBrief?.items.some(
+        (item) => item.status === 'unclear' && item.quote === 'scalable'
+      )
+    ).toBe(true);
+    const requestBody = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body as string);
+    expect(requestBody.templateHint).toBe('ecommerce');
+    expect(requestBody.vagueTermFilter).toBe('saas');
   });
 
   test('updateItem syncs deliverable title and question text', () => {

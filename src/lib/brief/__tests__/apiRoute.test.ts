@@ -49,6 +49,24 @@ describe('POST /api/analyze', () => {
     expect(json.items.some((item: { quote?: string; status: string }) => item.status === 'unclear' && item.quote === 'scalable')).toBe(true);
   });
 
+  test('accepts a manual word-filter override separate from the project type', async () => {
+    const req = new Request('http://localhost:3000/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.22' },
+      body: JSON.stringify({
+        rawText: 'We need a scalable web portal for our team.',
+        templateHint: 'ecommerce',
+        vagueTermFilter: 'saas',
+      }),
+    });
+
+    const response = await POST(req);
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.items.some((item: { quote?: string; status: string }) => item.status === 'unclear' && item.quote === 'scalable')).toBe(true);
+  });
+
   test('returns 400 on malformed JSON body', async () => {
     const req = new Request('http://localhost:3000/api/analyze', {
       method: 'POST',

@@ -78,6 +78,9 @@ export const BriefAnalysisSchema = z.object({
 });
 export type BriefAnalysis = z.infer<typeof BriefAnalysisSchema>;
 
+export const VagueTermFilterSchema = z.enum(['auto', 'ecommerce', 'saas', 'marketing']);
+export type VagueTermFilter = z.infer<typeof VagueTermFilterSchema>;
+
 export const AnalyzeRequestSchema = z.object({
   rawText: z
     .string()
@@ -85,6 +88,7 @@ export const AnalyzeRequestSchema = z.object({
     .min(10, 'Please paste at least 10 characters of a client request.')
     .max(10000, 'Request text cannot exceed 10,000 characters.'),
   templateHint: z.string().optional(),
+  vagueTermFilter: VagueTermFilterSchema.optional(),
 });
 
 export const VagueTermVerdictSchema = z.object({

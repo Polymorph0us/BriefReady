@@ -10,6 +10,7 @@ import {
   RequirementCategory,
   RequirementItem,
   RequirementStatus,
+  VagueTermFilter,
 } from '@/lib/brief/schema';
 import { mergeAndVerifyBrief } from '@/lib/brief/mergeAndVerify';
 
@@ -18,6 +19,7 @@ const ANALYZE_TIMEOUT_MS = 18_000;
 interface BriefState {
   rawText: string;
   templateHint: 'auto' | 'ecommerce' | 'saas' | 'marketing';
+  vagueTermFilter: VagueTermFilter;
   currentBrief: BriefAnalysis | null;
   history: BriefAnalysis[];
   activeHighlightId: string | null;
@@ -28,6 +30,7 @@ interface BriefState {
 
   setRawText: (text: string) => void;
   setTemplateHint: (hint: 'auto' | 'ecommerce' | 'saas' | 'marketing') => void;
+  setVagueTermFilter: (filter: VagueTermFilter) => void;
   setActiveHighlightId: (id: string | null) => void;
   setActiveTab: (tab: 'brief' | 'deliverables' | 'questions') => void;
   toggleTheme: () => void;
@@ -83,6 +86,7 @@ export const useBriefStore = create<BriefState>()(
     (set, get) => ({
       rawText: '',
       templateHint: 'auto',
+      vagueTermFilter: 'auto',
       currentBrief: null,
       history: [],
       activeHighlightId: null,
@@ -93,6 +97,7 @@ export const useBriefStore = create<BriefState>()(
 
       setRawText: (text) => set({ rawText: text, error: null }),
       setTemplateHint: (hint) => set({ templateHint: hint }),
+      setVagueTermFilter: (filter) => set({ vagueTermFilter: filter }),
       setActiveHighlightId: (id) => set({ activeHighlightId: id }),
       setActiveTab: (tab) => set({ activeTab: tab }),
       toggleTheme: () => set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })),
@@ -114,10 +119,14 @@ export const useBriefStore = create<BriefState>()(
 
         set({ isAnalyzing: true, error: null, activeHighlightId: null });
         const templateHint = get().templateHint;
+        const configuredVagueTermFilter = get().vagueTermFilter;
+        const vagueTermFilter =
+          configuredVagueTermFilter === 'auto' ? templateHint : configuredVagueTermFilter;
         const makeLocalBrief = (warning: string) =>
           mergeAndVerifyBrief({
             rawText: textToAnalyze,
             templateHint,
+            vagueTermFilter,
             warnings: [warning],
           });
         const saveBrief = (brief: BriefAnalysis) =>
@@ -135,7 +144,7 @@ export const useBriefStore = create<BriefState>()(
           const res = await fetch('/api/analyze', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ rawText: textToAnalyze, templateHint }),
+            body: JSON.stringify({ rawText: textToAnalyze, templateHint, vagueTermFilter }),
             signal: controller.signal,
           });
           if (!res.ok) {
@@ -482,6 +491,7 @@ export const useBriefStore = create<BriefState>()(
       partialize: (state) => ({
         history: state.history,
         theme: state.theme,
+        vagueTermFilter: state.vagueTermFilter,
       }),
       merge: (persistedState, currentState) => {
         const persisted = persistedState as Partial<BriefState>;
@@ -489,6 +499,7 @@ export const useBriefStore = create<BriefState>()(
           ...currentState,
           history: persisted.history ?? currentState.history,
           theme: persisted.theme ?? currentState.theme,
+          vagueTermFilter: persisted.vagueTermFilter ?? currentState.vagueTermFilter,
         };
       },
     }

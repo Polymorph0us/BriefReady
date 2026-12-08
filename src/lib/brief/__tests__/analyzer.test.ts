@@ -353,7 +353,7 @@ describe('BriefReady analyzer pipeline', () => {
     const marketingTerms = detectVagueTerms(text, 'marketing').map((item) => item.term);
     const ecommerceTerms = detectVagueTerms(text, 'ecommerce').map((item) => item.term);
 
-    expect(autoTerms).not.toEqual(expect.arrayContaining(['scalable', 'high-converting', 'frictionless checkout']));
+    expect(autoTerms).toEqual(expect.arrayContaining(['scalable', 'high-converting', 'frictionless checkout']));
     expect(saasTerms).toContain('scalable');
     expect(saasTerms).not.toContain('frictionless checkout');
     expect(marketingTerms).toContain('high-converting');

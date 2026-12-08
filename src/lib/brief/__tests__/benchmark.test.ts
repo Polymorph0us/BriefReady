@@ -15,7 +15,7 @@ describe('benchmark scoring', () => {
     const benchmarkCase = {
       id: 'score-test',
       split: 'tuning' as const,
-      templateHint: 'auto',
+      templateHint: 'auto' as const,
       text: 'We need Stripe and a modern look.',
       expected: {
         confirmed: ['Stripe'],
@@ -40,7 +40,7 @@ describe('benchmark scoring', () => {
     const benchmarkCase = {
       id: 'missing-score-test',
       split: 'holdout' as const,
-      templateHint: 'auto',
+      templateHint: 'auto' as const,
       text: 'Build a store.',
       expected: { confirmed: [], unclear: [], missing: ['payment', 'delivery'] },
     };
