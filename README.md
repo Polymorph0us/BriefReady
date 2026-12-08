@@ -26,7 +26,7 @@ Instead of extrapolating unstated requirements, BriefReady separates every point
 
 1. **Zero Silent Assumptions:** Unverified or unstated specifications are never presented as confirmed scope.
 2. **Verbatim Quote Verification:** Every item classified as `Confirmed` must match an exact character-for-character substring in the original client request. Any LLM-extracted `Confirmed` item that fails exact substring verification is automatically demoted to `Unclear`.
-3. **Resilient Hybrid Execution:** The application operates deterministically with its local rule engine and adds Groq `openai/gpt-oss-20b` structured extraction when `GROQ_API_KEY` is configured, with a 5-second timeout fallback.
+3. **Resilient Hybrid Execution:** The application operates deterministically with its local rule engine and adds Groq `openai/gpt-oss-20b` structured extraction when `GROQ_API_KEY` is configured, with a 15-second timeout fallback.
 
 ---
 
@@ -48,7 +48,7 @@ Instead of extrapolating unstated requirements, BriefReady separates every point
   - Deterministic missing-decision checks (payments, delivery, content ownership, launch date, authentication/roles, budget).
 - **Hybrid LLM Extraction and Verification (`src/lib/brief/llmExtractor.ts`, `src/lib/brief/mergeAndVerify.ts`):**
   - Groq `openai/gpt-oss-20b` integration using best-effort JSON Schema and Zod validation.
-  - 5,000 ms `AbortController` timeout with automatic fallback to `local-rules` mode.
+  - 15,000 ms `AbortController` timeout with automatic fallback to `local-rules` mode.
   - Merges LLM output with deterministic vague-term and missing-decision checks so template hints apply in both modes.
 - **Interactive Brief Editing and Synchronization (`src/store/useBriefStore.ts`, `src/components/RequirementCard.tsx`):**
   - Inline editing of requirement titles, reasons, follow-up questions, and statuses with cancel-safe draft state.
@@ -75,7 +75,7 @@ flowchart TD
 
     API --> Guard["Body Size Guard (32 KB) & Rate Limiter (20 req/min)"]
     Guard --> ZodReq["AnalyzeRequestSchema (Zod)"]
-    ZodReq --> LLM["extractWithLLM() - Groq openai/gpt-oss-20b (5s timeout)"]
+    ZodReq --> LLM["extractWithLLM() - Groq openai/gpt-oss-20b (15s timeout)"]
     ZodReq --> Rules["Local Rule Engine & Vague Term Detector"]
 
     LLM -->|"Structured JSON or null on fallback"| Merge["mergeAndVerifyBrief()"]
@@ -104,7 +104,7 @@ sequenceDiagram
     API->>API: Check IP rate limit (429) & 32 KB body cap (413)
     API->>API: Validate rawText (10..10,000 chars) via Zod
     alt GROQ_API_KEY configured
-        API->>LLM: Send <client_request> with JSON Schema (5s timeout)
+        API->>LLM: Send <client_request> with JSON Schema (15s timeout)
         LLM-->>API: Structured JSON or timeout/error fallback
     end
     API->>Merge: Combine LLM output (if any) + ruleEngine + vagueTerms
@@ -126,7 +126,7 @@ sequenceDiagram
 | UI & Styling | React 19, Tailwind CSS v4, Lucide Icons | Enables rapid, responsive split-pane layouts, dark/light theming, and print-specific CSS (`@media print`) without heavy UI component library overhead. |
 | State Management | Zustand (`persist` middleware) | Minimal boilerplate for synchronizing edits across the raw text highlighter, requirement cards, deliverables checklist, and `localStorage` session history. |
 | Validation | Zod | Single source of truth for runtime validation of API inputs, Groq JSON responses, and synthesized brief payloads, paired with full TypeScript type inference. |
-| AI Extraction | Groq `openai/gpt-oss-20b` (`json_schema`, best-effort mode) | Validates structured output with Zod, bounded by a 5-second `AbortController` timeout. |
+| AI Extraction | Groq `openai/gpt-oss-20b` (`json_schema`, best-effort mode) | Validates structured output with Zod, bounded by a 15-second `AbortController` timeout. The browser waits up to 18 seconds for the API before using local rules. |
 | Testing & Linting | Jest (`ts-jest`), ESLint 9 (`eslint-config-next`) | Fast unit and route-handler testing in Node alongside React 19 and Next.js static analysis. |
 
 ---
@@ -184,7 +184,7 @@ src/
 ├── lib/brief/
 │   ├── __tests__/                 # Jest test suites (unit, 50-corpus, API route, LLM, store)
 │   ├── exportBrief.ts             # Client questionnaire & Markdown formatter
-│   ├── llmExtractor.ts            # Groq structured extraction client with 5s timeout & XML delimiters
+│   ├── llmExtractor.ts            # Groq structured extraction client with 15s timeout & XML delimiters
 │   ├── mergeAndVerify.ts          # Hybrid merger & verbatim quote verification gate
 │   ├── ruleEngine.ts              # Deterministic confirmed/unclear/missing extractors
 │   ├── samples.ts                 # Built-in sample client requests

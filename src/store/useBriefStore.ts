@@ -13,7 +13,7 @@ import {
 } from '@/lib/brief/schema';
 import { mergeAndVerifyBrief } from '@/lib/brief/mergeAndVerify';
 
-const ANALYZE_TIMEOUT_MS = 8000;
+const ANALYZE_TIMEOUT_MS = 18_000;
 
 export interface VagueTermTemplate {
   id: string;

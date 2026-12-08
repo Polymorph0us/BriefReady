@@ -56,7 +56,7 @@ describe('useBriefStore synchronization & Zero Silent Assumptions', () => {
     expect(useBriefStore.getState().isAnalyzing).toBe(false);
   });
 
-  test('times out the API request after about eight seconds and falls back locally', async () => {
+  test('times out the API request after 18 seconds and falls back locally', async () => {
     jest.useFakeTimers();
     global.fetch = jest.fn((_input, init) =>
       new Promise((_, reject) => {
@@ -66,7 +66,7 @@ describe('useBriefStore synchronization & Zero Silent Assumptions', () => {
     useBriefStore.setState({ rawText: 'We need a modern website for our bakery.' });
 
     const analysis = useBriefStore.getState().analyzeRawText();
-    await jest.advanceTimersByTimeAsync(8100);
+    await jest.advanceTimersByTimeAsync(18_100);
     await analysis;
 
     expect(useBriefStore.getState().currentBrief?.mode).toBe('local-rules');

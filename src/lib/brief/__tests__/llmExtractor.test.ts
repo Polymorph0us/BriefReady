@@ -164,7 +164,7 @@ describe('extractWithLLM resilience & prompt isolation', () => {
 
     const res = await extractWithLLM('Build a booking portal.');
     expect(res.extraction).toBeNull();
-    expect(res.warning).toContain('timed out');
+    expect(res.warning).toContain('timed out after 15 seconds');
   });
 
   test('respects GROQ_BASE_URL and LLM_MODEL env vars', async () => {
