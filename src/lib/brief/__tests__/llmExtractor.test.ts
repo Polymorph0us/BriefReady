@@ -56,6 +56,68 @@ describe('extractWithLLM resilience & prompt isolation', () => {
     expect(res.warning).toContain('Zod schema validation');
   });
 
+  test('sends regex vague-term positions and validates position-specific verdicts in the same LLM response', async () => {
+    process.env.OPENAI_API_KEY = 'test-key';
+    const rawText = 'The word modern is jargon, but we want a modern storefront.';
+    const firstStart = rawText.indexOf('modern');
+    const secondStart = rawText.lastIndexOf('modern');
+    const extraction = {
+      projectTitle: 'Storefront',
+      clientSummary: 'Summary',
+      confirmed: [],
+      unclear: [
+        {
+          title: 'Modern storefront',
+          category: 'Design',
+          quote: 'modern',
+          quoteStart: secondStart,
+          quoteEnd: secondStart + 'modern'.length,
+          reason: 'Needs definition.',
+          question: 'What style do you mean?',
+          confidence: 0.9,
+          priority: 'medium',
+        },
+      ],
+      vagueTermVerdicts: [
+        {
+          term: 'modern',
+          quoteStart: firstStart,
+          quoteEnd: firstStart + 'modern'.length,
+          isFalsePositive: true,
+          confidence: 0.95,
+        },
+        {
+          term: 'modern',
+          quoteStart: secondStart,
+          quoteEnd: secondStart + 'modern'.length,
+          isFalsePositive: false,
+          confidence: 0.99,
+        },
+      ],
+      missing: [],
+    };
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: JSON.stringify(extraction) } }],
+      }),
+    });
+    global.fetch = mockFetch as unknown as typeof fetch;
+
+    const result = await extractWithLLM(rawText);
+    const sentBody = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    const userContent = sentBody.messages[1].content as string;
+    const strictSchema = sentBody.response_format.json_schema;
+
+    expect(result.extraction?.vagueTermVerdicts).toEqual(extraction.vagueTermVerdicts);
+    expect(userContent).toContain(`"quoteStart":${firstStart}`);
+    expect(userContent).toContain(`"quoteEnd":${firstStart + 'modern'.length}`);
+    expect(strictSchema.strict).toBe(true);
+    expect(strictSchema.schema.required).toContain('vagueTermVerdicts');
+    expect(strictSchema.schema.properties.vagueTermVerdicts.items.required).toContain('quoteStart');
+    expect(strictSchema.schema.properties.unclear.items.required).toContain('quoteEnd');
+  });
+
   test('falls back cleanly on AbortError timeout', async () => {
     process.env.OPENAI_API_KEY = 'test-key';
     const abortErr = new Error('The operation was aborted');

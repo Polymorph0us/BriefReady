@@ -91,6 +91,15 @@ export const AnalyzeRequestSchema = z.object({
     .optional(),
 });
 
+export const VagueTermVerdictSchema = z.object({
+  term: z.string(),
+  quoteStart: z.number().int().nonnegative(),
+  quoteEnd: z.number().int().positive(),
+  isFalsePositive: z.boolean(),
+  confidence: z.number().min(0).max(1),
+});
+export type VagueTermVerdict = z.infer<typeof VagueTermVerdictSchema>;
+
 /** Strict schema expected back from the LLM extractor before merge & quote verification. */
 export const LLMExtractionSchema = z.object({
   projectTitle: z.string(),
@@ -109,10 +118,13 @@ export const LLMExtractionSchema = z.object({
       quote: z.string(),
       reason: z.string(),
       question: z.string(),
+      quoteStart: z.number().int().nonnegative(),
+      quoteEnd: z.number().int().positive(),
       confidence: z.number().min(0).max(1),
       priority: PrioritySchema,
     })
   ),
+  vagueTermVerdicts: z.array(VagueTermVerdictSchema),
   missing: z.array(
     z.object({
       title: z.string(),

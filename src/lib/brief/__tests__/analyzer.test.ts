@@ -71,6 +71,7 @@ describe('BriefReady analyzer pipeline', () => {
           },
         ],
         unclear: [],
+        vagueTermVerdicts: [],
         missing: [],
       },
     });
@@ -125,6 +126,7 @@ describe('BriefReady analyzer pipeline', () => {
         clientSummary: 'Summary',
         confirmed: [{ title: 'Menu display', category: 'Feature', quote: 'view our menu' }],
         unclear: [],
+        vagueTermVerdicts: [],
         missing: [],
       },
     });
@@ -152,6 +154,53 @@ describe('BriefReady analyzer pipeline', () => {
     expect(unclearQuotes).not.toContain('modern');
     expect(confirmedQuotes).not.toContain('e-commerce website');
     expect(confirmedQuotes).toEqual(expect.arrayContaining(['stripe', 'csv export']));
+  });
+
+  test('drops only high-confidence false-positive verdicts at the matching occurrence', () => {
+    const rawText = 'A modern joke; another modern phrase; build a modern storefront.';
+    const starts = [
+      rawText.indexOf('modern'),
+      rawText.indexOf('modern', rawText.indexOf('modern') + 1),
+      rawText.lastIndexOf('modern'),
+    ];
+    const result = mergeAndVerifyBrief({
+      rawText,
+      llmExtraction: {
+        projectTitle: 'Storefront',
+        clientSummary: 'Summary',
+        confirmed: [],
+        unclear: starts.map((quoteStart, index) => ({
+          title: `Modern occurrence ${index + 1}`,
+          category: 'Design' as const,
+          quote: 'modern',
+          quoteStart,
+          quoteEnd: quoteStart + 'modern'.length,
+          reason: 'Needs definition.',
+          question: 'What style do you mean?',
+          confidence: 0.8,
+          priority: 'medium' as const,
+        })),
+        vagueTermVerdicts: starts.map((quoteStart, index) => ({
+          term: 'modern',
+          quoteStart,
+          quoteEnd: quoteStart + 'modern'.length,
+          isFalsePositive: index < 2,
+          confidence: index === 0 ? 0.8 : 0.79,
+        })),
+        missing: [],
+      },
+    });
+
+    const unclear = result.items.filter((item) => item.status === 'unclear' && item.quote === 'modern');
+    expect(unclear.map((item) => item.quoteStart)).toEqual([starts[1], starts[2]]);
+    expect(result.stats.buzzwordsCaught).toBe(2);
+  });
+
+  test('keeps all regex matches in local-rules mode without LLM verdicts', () => {
+    const result = mergeAndVerifyBrief({
+      rawText: 'A modern joke; build a modern storefront.',
+    });
+    expect(result.items.filter((item) => item.status === 'unclear' && item.quote === 'modern')).toHaveLength(2);
   });
 
   test('extracts concrete verb-object clauses and infers domain project title', () => {
@@ -194,6 +243,7 @@ describe('BriefReady analyzer pipeline', () => {
           },
         ],
         unclear: [],
+        vagueTermVerdicts: [],
         missing: [],
       },
     });
