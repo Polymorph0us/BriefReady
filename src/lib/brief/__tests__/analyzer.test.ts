@@ -287,6 +287,25 @@ describe('BriefReady analyzer pipeline', () => {
     ).toBe(false);
   });
 
+  test('recognizes INR budget formats and checks them against the named scope threshold', () => {
+    const budgetMentions = ['₹40,000', 'Rs 40,000', 'INR 1,00,000'];
+    for (const budget of budgetMentions) {
+      const rawText = `We need a multi-vendor marketplace with a mobile app and real-time sync for ${budget}.`;
+      const result = mergeAndVerifyBrief({ rawText, templateHint: 'ecommerce' });
+      expect(
+        result.items.some((item) => item.status === 'missing' && item.title.toLowerCase().includes('budget'))
+      ).toBe(false);
+      const conflict = result.items.find((item) => item.id === 'conflict-budget-scope');
+      expect(conflict?.quote).toBe(budget);
+      expect(rawText.slice(conflict?.quoteStart, conflict?.quoteEnd)).toBe(budget);
+    }
+
+    const aboveThreshold = mergeAndVerifyBrief({
+      rawText: 'We need a multi-vendor marketplace with a mobile app and real-time sync for INR 1,00,001.',
+    });
+    expect(aboveThreshold.items.some((item) => item.id === 'conflict-budget-scope')).toBe(false);
+  });
+
   test('extracts concrete verb-object clauses and infers domain project title', () => {
     const rawText =
       'Build a tool for our dental clinic to allow users to export monthly invoices.';

@@ -111,6 +111,14 @@ const CONFIRMED_PATTERNS: ConfirmedRulePattern[] = [
   },
 ];
 
+const INDIAN_GROUPED_AMOUNT = String.raw`(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?`;
+const BUDGET_MENTION_REGEX = new RegExp(
+  String.raw`(?:\$|\u20AC|\u00A3|\u20B9|\bRs\.?|\bINR)\s*${INDIAN_GROUPED_AMOUNT}|${INDIAN_GROUPED_AMOUNT}\s*(?:\bINR\b|\bRs\.?)|\bbudget\s+(?:is|of)\s+\d+|\bretainer\b`,
+  'i'
+);
+const TIGHT_BUDGET_THRESHOLD_USD = 1_000;
+const TIGHT_BUDGET_THRESHOLD_INR = 100_000;
+
 interface MissingCheck {
   id: string;
   title: string;
@@ -185,7 +193,7 @@ const MISSING_CHECKS: MissingCheck[] = [
     category: 'Scope',
     appliesIf: /./,
     templates: ['ecommerce', 'saas', 'marketing'],
-    satisfiedIf: /\$\s?\d+|€\s?\d+|£\s?\d+|budget\s+is\s+\d+|retainer/i,
+    satisfiedIf: BUDGET_MENTION_REGEX,
     reason: 'Budget expectations and ongoing hosting/maintenance responsibilities are not defined.',
     question: 'Do you have an estimated budget range for this phase, and who will manage hosting and ongoing updates after launch?',
     priority: 'low',
@@ -414,13 +422,13 @@ export function detectConflictsByRules(
     /\b(marketplace|multi-?vendor|custom\s+erp|mobile\s+app|ios\s+and\s+android|real-?time\s+sync)\b/i.test(
       rawText
     );
-  const tightBudgetMatch = /\$\s?([1-9]\d{1,2})\b/.exec(rawText);
+  const tightBudgetMatch = findTightBudgetMatch(rawText);
   const tightTimelineMatch =
     /\b(24\s*hours?|48\s*hours?|[1-3]\s+days?|this\s+week|tomorrow|yesterday)\b/i.exec(rawText);
 
   if (highComplexity && tightBudgetMatch) {
     const start = tightBudgetMatch.index;
-    const quote = tightBudgetMatch[0];
+    const quote = tightBudgetMatch.quote;
     conflicts.push({
       id: 'conflict-budget-scope',
       title: 'Scope vs. budget feasibility conflict',
@@ -455,6 +463,39 @@ export function detectConflictsByRules(
   }
 
   return conflicts;
+}
+
+function findTightBudgetMatch(rawText: string): { index: number; quote: string } | null {
+  const patterns = [
+    {
+      regex: new RegExp(String.raw`\$\s*(${INDIAN_GROUPED_AMOUNT})`, 'gi'),
+      threshold: TIGHT_BUDGET_THRESHOLD_USD,
+      inclusive: false,
+    },
+    {
+      regex: new RegExp(String.raw`(?:\u20B9|\bRs\.?|\bINR)\s*(${INDIAN_GROUPED_AMOUNT})`, 'gi'),
+      threshold: TIGHT_BUDGET_THRESHOLD_INR,
+      inclusive: true,
+    },
+    {
+      regex: new RegExp(String.raw`(${INDIAN_GROUPED_AMOUNT})\s*(?:\bINR\b|\bRs\.?)`, 'gi'),
+      threshold: TIGHT_BUDGET_THRESHOLD_INR,
+      inclusive: true,
+    },
+  ];
+  const candidates: Array<{ index: number; quote: string }> = [];
+
+  for (const { regex, threshold, inclusive } of patterns) {
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(rawText)) !== null) {
+      const amount = Number(match[1].replace(/,/g, ''));
+      if (inclusive ? amount <= threshold : amount < threshold) {
+        candidates.push({ index: match.index, quote: match[0] });
+      }
+    }
+  }
+
+  return candidates.sort((a, b) => a.index - b.index)[0] ?? null;
 }
 
 export function buildDeliverablesFromConfirmed(items: RequirementItem[]): DeliverableItem[] {
