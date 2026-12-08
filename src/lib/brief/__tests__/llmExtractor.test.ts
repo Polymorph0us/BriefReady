@@ -39,7 +39,9 @@ describe('extractWithLLM resilience & prompt isolation', () => {
     );
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.model).toBe('openai/gpt-oss-20b');
-    expect(body.response_format.json_schema.strict).toBe(false);
+    expect(body.reasoning_effort).toBe('low');
+    expect(body.max_completion_tokens).toBe(4096);
+    expect(body.response_format.json_schema.strict).toBe(true);
   });
 
   test('wraps rawText in <client_request> delimiters and falls back on HTTP 500', async () => {
@@ -92,6 +94,21 @@ describe('extractWithLLM resilience & prompt isolation', () => {
     const res = await extractWithLLM('Build a booking portal.');
     expect(res.extraction).toBeNull();
     expect(res.warning).toContain('Zod schema validation');
+  });
+
+  test('falls back when Groq reports that completion hit the token limit', async () => {
+    process.env.GROQ_API_KEY = 'test-key';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [{ finish_reason: 'length', message: { content: '{}' } }],
+      }),
+    }) as unknown as typeof fetch;
+
+    const result = await extractWithLLM('Build a bakery website and online ordering flow.');
+
+    expect(result.extraction).toBeNull();
+    expect(result.warning).toContain('4096-token limit');
   });
 
   test('sends regex vague-term positions and validates position-specific verdicts in the same LLM response', async () => {
@@ -150,7 +167,7 @@ describe('extractWithLLM resilience & prompt isolation', () => {
     expect(result.extraction?.vagueTermVerdicts).toEqual(extraction.vagueTermVerdicts);
     expect(userContent).toContain(`"quoteStart":${firstStart}`);
     expect(userContent).toContain(`"quoteEnd":${firstStart + 'modern'.length}`);
-    expect(responseSchema.strict).toBe(false);
+    expect(responseSchema.strict).toBe(true);
     expect(responseSchema.schema.required).toContain('vagueTermVerdicts');
     expect(responseSchema.schema.properties.vagueTermVerdicts.items.required).toContain('quoteStart');
     expect(responseSchema.schema.properties.unclear.items.required).toContain('quoteEnd');
