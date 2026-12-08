@@ -163,7 +163,7 @@ const MISSING_CHECKS: MissingCheck[] = [
     category: 'Timeline',
     appliesIf: /./,
     templates: ['ecommerce', 'saas', 'marketing'],
-    satisfiedIf: /\b(january|february|march|april|may|june|july|august|september|october|november|december|\d{1,2}\/\d{1,2}|\d+\s+weeks?|\d+\s+months?|q[1-4]\s+20\d{2})\b/i,
+    satisfiedIf: /\b(january|february|march|april|june|july|august|september|october|november|december|\d{1,2}\/\d{1,2}|\d+\s+weeks?|\d+\s+months?|q[1-4]\s+20\d{2})\b|\b(?:in|by|before|after|during|until|starting|from|target(?:ing)?|date\s+is|launch\s+is)\s+may\b|\bmay\s+(?:\d{1,2}(?:st|nd|rd|th)?|20\d{2})\b|\b\d{1,2}(?:st|nd|rd|th)?\s+may(?:\s+20\d{2})?\b/i,
     reason: 'No concrete calendar date or milestone schedule is stated in the request.',
     question: 'What specific target launch date are you aiming for, and are there key review milestones along the way?',
     priority: 'high',

@@ -269,6 +269,24 @@ describe('BriefReady analyzer pipeline', () => {
     ).toHaveLength(0);
   });
 
+  test('does not treat modal may as a launch month but recognizes May with date context', () => {
+    const modalMay = mergeAndVerifyBrief({
+      rawText: 'We may add a booking portal next quarter.',
+      templateHint: 'marketing',
+    });
+    expect(
+      modalMay.items.some((item) => item.status === 'missing' && item.category === 'Timeline')
+    ).toBe(true);
+
+    const calendarMay = mergeAndVerifyBrief({
+      rawText: 'Please target the website launch in May 2027.',
+      templateHint: 'marketing',
+    });
+    expect(
+      calendarMay.items.some((item) => item.status === 'missing' && item.category === 'Timeline')
+    ).toBe(false);
+  });
+
   test('extracts concrete verb-object clauses and infers domain project title', () => {
     const rawText =
       'Build a tool for our dental clinic to allow users to export monthly invoices.';
