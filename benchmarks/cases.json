@@ -1,0 +1,212 @@
+[
+  {
+    "id": "tuning-01-bakery",
+    "split": "tuning",
+    "templateHint": "ecommerce",
+    "text": "We need an online store where shoppers browse products and place orders online. Keep the design modern.",
+    "expected": { "confirmed": ["online store", "browse products", "place orders online"], "unclear": ["modern"], "missing": ["payment", "delivery", "content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-02-booking",
+    "split": "tuning",
+    "templateHint": "saas",
+    "text": "Please add appointment booking and email reminders for our clinic. We need it ASAP.",
+    "expected": { "confirmed": ["appointment booking", "email reminders"], "unclear": ["ASAP"], "missing": ["payment", "content", "deadline", "budget", "auth"] }
+  },
+  {
+    "id": "tuning-03-false-positive-modern-warfare",
+    "split": "tuning",
+    "templateHint": "auto",
+    "text": "Our gaming blog will cover Modern Warfare and Modern Family, with an admin panel for editors.",
+    "expected": { "confirmed": ["blog", "admin panel"], "unclear": [], "missing": ["content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-04-tentative-may",
+    "split": "tuning",
+    "templateHint": "marketing",
+    "text": "We may add a client portal later, but for now we need a contact form. Launch timing is not decided.",
+    "expected": { "confirmed": ["contact form"], "unclear": ["may add a client portal later"], "missing": ["content", "deadline", "budget", "auth"] }
+  },
+  {
+    "id": "tuning-05-hinglish-ecommerce",
+    "split": "tuning",
+    "templateHint": "ecommerce",
+    "text": "Bhai, ek online store chahiye jahan customers browse menu karein aur order online kar sakein. Design modern aur simple to use ho.",
+    "expected": { "confirmed": ["online store", "browse menu", "order online"], "unclear": ["modern", "simple to use"], "missing": ["payment", "delivery", "content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-06-explicit-payment",
+    "split": "tuning",
+    "templateHint": "ecommerce",
+    "text": "Build an online store with Stripe checkout and local delivery within 8 km. The storefront should look polished.",
+    "expected": { "confirmed": ["online store", "Stripe", "local delivery"], "unclear": ["polished"], "missing": ["content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-07-auth-and-dashboard",
+    "split": "tuning",
+    "templateHint": "saas",
+    "text": "We need a web portal with a dashboard and user login. Make it intuitive for staff.",
+    "expected": { "confirmed": ["web portal", "dashboard", "user login"], "unclear": ["intuitive"], "missing": ["payment", "content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-08-law-firm",
+    "split": "tuning",
+    "templateHint": "marketing",
+    "text": "Redesign our website with attorney bios, practice areas, and a contact form. We want a clean design.",
+    "expected": { "confirmed": ["Redesign our website", "attorney bios", "practice areas", "contact form"], "unclear": ["clean design"], "missing": ["content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-09-negated-stripe-prefix",
+    "split": "tuning",
+    "templateHint": "ecommerce",
+    "text": "We do not need Stripe. We do need an online store with a menu display.",
+    "expected": { "confirmed": ["online store", "menu display"], "unclear": [], "missing": ["payment", "content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-10-conditional-payment",
+    "split": "tuning",
+    "templateHint": "saas",
+    "text": "Maybe include subscription billing and an admin panel; the interface should feel smooth experience.",
+    "expected": { "confirmed": ["admin panel"], "unclear": ["Maybe include subscription billing", "smooth experience"], "missing": ["content", "deadline", "budget", "auth"] }
+  },
+  {
+    "id": "tuning-11-csv-export",
+    "split": "tuning",
+    "templateHint": "auto",
+    "text": "Create a web app for our accountants with CSV export and PDF export of monthly invoices.",
+    "expected": { "confirmed": ["web app", "CSV export", "PDF export"], "unclear": [], "missing": ["content", "deadline", "budget", "auth"] }
+  },
+  {
+    "id": "tuning-12-simple-syrup-false-positive",
+    "split": "tuning",
+    "templateHint": "auto",
+    "text": "Our simple syrup shop needs a blog and an inventory management page.",
+    "expected": { "confirmed": ["blog", "inventory management"], "unclear": [], "missing": ["content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-13-mobile-scheduling",
+    "split": "tuning",
+    "templateHint": "saas",
+    "text": "Build a mobile app with calendar scheduling, push notifications, role-based access, and real-time sync. It must be robust.",
+    "expected": { "confirmed": ["mobile app", "calendar scheduling", "push notifications", "role-based access"], "unclear": ["real-time", "robust"], "missing": ["payment", "content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-14-hinglish-booking",
+    "split": "tuning",
+    "templateHint": "auto",
+    "text": "Namaste, yoga classes ke liye appointment booking aur WhatsApp reminders chahiye. Please keep the flow easy to use.",
+    "expected": { "confirmed": ["appointment booking"], "unclear": ["easy to use"], "missing": ["content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-15-may-month",
+    "split": "tuning",
+    "templateHint": "marketing",
+    "text": "Launch may happen after the team approves the website redesign; the exact date is not set.",
+    "expected": { "confirmed": ["website redesign"], "unclear": [], "missing": ["content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-16-hypothetical-razorpay",
+    "split": "tuning",
+    "templateHint": "ecommerce",
+    "text": "We might use Razorpay for the online store, and customers should browse products. Need a stylish look.",
+    "expected": { "confirmed": ["online store", "browse products"], "unclear": ["might use Razorpay", "stylish"], "missing": ["payment", "content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-17-not-needed-suffix",
+    "split": "tuning",
+    "templateHint": "auto",
+    "text": "Stripe is not needed for the client portal. We need a login form and secure account access.",
+    "expected": { "confirmed": ["client portal", "login"], "unclear": ["secure"], "missing": ["content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-18-delivery-and-rs-budget",
+    "split": "tuning",
+    "templateHint": "ecommerce",
+    "text": "We need a multi-vendor marketplace with a mobile app and real-time sync for Rs 40,000. It should be delivered in 3 days.",
+    "expected": { "confirmed": ["mobile app", "real-time sync"], "unclear": ["Rs 40,000", "3 days"], "missing": ["payment", "delivery", "content", "deadline"] }
+  },
+  {
+    "id": "tuning-19-products-and-pricing",
+    "split": "tuning",
+    "templateHint": "ecommerce",
+    "text": "Need an online store to browse products and search and filter the catalog. Budget is not finalized.",
+    "expected": { "confirmed": ["online store", "browse products", "search and filter"], "unclear": [], "missing": ["payment", "delivery", "content", "deadline", "budget"] }
+  },
+  {
+    "id": "tuning-20-saas-maybe",
+    "split": "tuning",
+    "templateHint": "saas",
+    "text": "We want an analytics dashboard. Maybe add email notifications if time allows; keep it smooth.",
+    "expected": { "confirmed": ["analytics dashboard"], "unclear": ["Maybe add email notifications if time allows", "smooth"], "missing": ["payment", "content", "deadline", "budget", "auth"] }
+  },
+  {
+    "id": "holdout-21-inr-grouping",
+    "split": "holdout",
+    "templateHint": "saas",
+    "text": "Plan a custom ERP, multi-vendor marketplace, mobile app and real-time sync within a budget of INR 1,00,000.",
+    "expected": { "confirmed": ["mobile app", "custom ERP", "real-time sync"], "unclear": ["INR 1,00,000"], "missing": ["payment", "content", "deadline", "auth"] }
+  },
+  {
+    "id": "holdout-22-may-not-date",
+    "split": "holdout",
+    "templateHint": "marketing",
+    "text": "We may need a redesigned website and a contact form, but May is not a launch commitment.",
+    "expected": { "confirmed": ["contact form", "redesigned website"], "unclear": ["may need"], "missing": ["content", "deadline", "budget"] }
+  },
+  {
+    "id": "holdout-23-negation-after-term",
+    "split": "holdout",
+    "templateHint": "ecommerce",
+    "text": "The shop does not need PayPal, and we are not looking for a modern theme. We do need a product search.",
+    "expected": { "confirmed": ["product search"], "unclear": [], "missing": ["payment", "content", "deadline", "budget"] }
+  },
+  {
+    "id": "holdout-24-hinglish-inr",
+    "split": "holdout",
+    "templateHint": "ecommerce",
+    "text": "Yaar, multi-vendor marketplace aur mobile app chahiye, budget ₹1,00,000 hai. Customers can browse products.",
+    "expected": { "confirmed": ["mobile app", "browse products", "multi-vendor marketplace"], "unclear": ["₹1,00,000"], "missing": ["payment", "delivery", "content", "deadline"] }
+  },
+  {
+    "id": "holdout-25-buzzword-context",
+    "split": "holdout",
+    "templateHint": "auto",
+    "text": "Modern Family fans need a blog, while our Modern Warfare team needs an admin panel. Keep both simple to use.",
+    "expected": { "confirmed": ["blog", "admin panel"], "unclear": ["simple to use"], "missing": ["content", "deadline", "budget"] }
+  },
+  {
+    "id": "holdout-26-may-tentative-hinglish",
+    "split": "holdout",
+    "templateHint": "auto",
+    "text": "May be hum later client portal add karein; abhi appointment booking and email notifications chahiye.",
+    "expected": { "confirmed": ["appointment booking", "email notifications"], "unclear": ["May be hum later"], "missing": ["content", "deadline", "budget", "auth"] }
+  },
+  {
+    "id": "holdout-27-budget-rupees-symbol",
+    "split": "holdout",
+    "templateHint": "saas",
+    "text": "For ₹40,000, create a multi-vendor marketplace with real-time sync and an iOS and Android app by next week.",
+    "expected": { "confirmed": ["real-time sync", "iOS and Android app"], "unclear": ["₹40,000"], "missing": ["payment", "content", "auth"] }
+  },
+  {
+    "id": "holdout-28-hinglish-negated-gateway",
+    "split": "holdout",
+    "templateHint": "ecommerce",
+    "text": "Online store chahiye; Razorpay is not required. Simple syrup products list karna hai and delivery radius 10 km hai.",
+    "expected": { "confirmed": ["online store", "delivery radius"], "unclear": [], "missing": ["payment", "content", "deadline", "budget"] }
+  },
+  {
+    "id": "holdout-29-future-may-milestone",
+    "split": "holdout",
+    "templateHint": "marketing",
+    "text": "We need a contact form and attorney bios. We may target May next year, but nothing is confirmed; make it polished.",
+    "expected": { "confirmed": ["contact form", "attorney bios"], "unclear": ["may target May next year", "polished"], "missing": ["content", "deadline", "budget"] }
+  },
+  {
+    "id": "holdout-30-if-possible-negated",
+    "split": "holdout",
+    "templateHint": "saas",
+    "text": "Build a dashboard. If possible, perhaps add Stripe; however, Stripe is not needed for this client portal.",
+    "expected": { "confirmed": ["dashboard", "client portal"], "unclear": ["If possible"], "missing": ["payment", "content", "deadline", "budget", "auth"] }
+  }
+]
