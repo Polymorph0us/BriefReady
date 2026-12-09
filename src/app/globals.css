@@ -1,13 +1,89 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-serif: Georgia, "Times New Roman", Times, serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-playfair), Georgia, "Times New Roman", Times, serif;
   --color-forest: #102B23;
   --color-forest-light: #173B30;
   --color-confirmed: #147D5C;
   --color-unclear: #E39E2B;
   --color-missing: #D13B47;
+}
+
+@layer utilities {
+  .glass-panel {
+    @apply backdrop-blur-xl bg-white/70 border border-white/60 shadow-[0_12px_40px_-12px_rgba(15,23,42,0.08)] dark:bg-[#0d1729]/70 dark:border-white/10 dark:shadow-[0_16px_48px_-12px_rgba(0,0,0,0.6)];
+  }
+
+  .glass-tile {
+    @apply backdrop-blur-md bg-white/65 border border-slate-200/75 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.05)] dark:bg-slate-900/55 dark:border-white/10 dark:shadow-[0_4px_16px_-4px_rgba(0,0,0,0.45)];
+  }
+}
+
+@keyframes stageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes scanBeam {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(420%);
+    opacity: 0;
+  }
+}
+
+@keyframes indeterminateSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.animate-stage-enter {
+  animation: stageEnter 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-scan-beam {
+  animation: scanBeam 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-indeterminate {
+  animation: indeterminateSlide 1.7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-stage-enter,
+  .animate-scan-beam,
+  .animate-indeterminate {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @media print {

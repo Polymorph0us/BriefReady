@@ -3,6 +3,9 @@ import {
   BriefAnalysisSchema,
   LLMExtraction,
   RequirementItem,
+  VagueTermVerdict,
+  VagueTermFilter,
+  VagueTermFilterSchema,
 } from './schema';
 import {
   buildDeliverablesFromConfirmed,
@@ -14,6 +17,39 @@ import {
   extractUnparsedRequirementClausesAsUnclear,
   inferProjectTitle,
 } from './ruleEngine';
+import { isNegatedSpan } from './vagueTerms';
+
+export const FALSE_POSITIVE_CONFIDENCE_THRESHOLD = 0.8;
+
+function keepHighPriorityOnlyWithContext(
+  rawText: string,
+  priority: 'high' | 'medium' | 'low',
+  title: string,
+  question: string
+): 'high' | 'medium' | 'low' {
+  if (priority !== 'high') return priority;
+  const contextPatterns = [
+    /\b(payment|checkout|stripe|paypal|gateway|subscription|transaction)\b/i,
+    /\b(security|secure|privacy|personal data|sensitive data|compliance|account|login)\b/i,
+    /\b(photo|photography|image|copy|content|brand asset)\b/i,
+    /\b(launch|deadline|deliver|date|timeline|milestone)\b/i,
+    /\b(delivery|shipping|pickup|fulfillment)\b/i,
+    /\b(budget|cost|price|pricing|quote)\b/i,
+  ];
+  const topicPattern = contextPatterns.find((pattern) => pattern.test(`${title} ${question}`));
+  if (!topicPattern) return 'medium';
+
+  const text = rawText.toLowerCase();
+  const topicMatch = topicPattern.exec(text);
+  if (!topicMatch) return 'medium';
+  const start = Math.max(0, topicMatch.index - 70);
+  const end = Math.min(text.length, topicMatch.index + topicMatch[0].length + 70);
+  return /\b(critical|blocker|blocking|must[- ]have|essential|cannot launch without|legally required|urgent)\b/i.test(
+    text.slice(start, end)
+  )
+    ? 'high'
+    : 'medium';
+}
 
 function normalizeQuotesAndSpaces(value: string): string {
   return value
@@ -69,6 +105,27 @@ function findExactQuoteSpan(
   return null;
 }
 
+function isHighConfidenceFalsePositive(
+  rawText: string,
+  quoteStart: number | undefined,
+  quoteEnd: number | undefined,
+  quote: string | undefined,
+  verdicts: VagueTermVerdict[]
+): boolean {
+  if (quoteStart === undefined || quoteEnd === undefined || !quote) return false;
+  const exactText = rawText.slice(quoteStart, quoteEnd);
+  if (exactText !== quote) return false;
+
+  return verdicts.some(
+    (verdict) =>
+      verdict.quoteStart === quoteStart &&
+      verdict.quoteEnd === quoteEnd &&
+      verdict.term.toLocaleLowerCase() === exactText.toLocaleLowerCase() &&
+      verdict.isFalsePositive &&
+      verdict.confidence >= FALSE_POSITIVE_CONFIDENCE_THRESHOLD
+  );
+}
+
 /**
  * Merges rule-engine findings with optional LLM extraction and enforces
  * Zero Silent Assumptions: any Confirmed item lacking an exact verbatim
@@ -77,14 +134,31 @@ function findExactQuoteSpan(
 export function mergeAndVerifyBrief(params: {
   rawText: string;
   templateHint?: string;
-  customVagueTerms?: string[];
+  vagueTermFilter?: VagueTermFilter;
   llmExtraction?: LLMExtraction | null;
   warnings?: string[];
 }): BriefAnalysis {
-  const { rawText, templateHint, customVagueTerms, llmExtraction } = params;
+  const { rawText, templateHint, llmExtraction } = params;
+  const parsedHintFilter = VagueTermFilterSchema.safeParse(templateHint);
+  const vagueTermFilter =
+    params.vagueTermFilter ?? (parsedHintFilter.success ? parsedHintFilter.data : 'auto');
   const warnings = [...(params.warnings ?? [])];
 
-  const ruleUnclear = extractUnclearByRules(rawText, customVagueTerms);
+  const ruleUnclear = extractUnclearByRules(rawText, vagueTermFilter);
+  const retainedRuleUnclear = llmExtraction
+    ? ruleUnclear.items.filter(
+        (item) =>
+          !item.id.startsWith('unclear-rule-') ||
+          !isHighConfidenceFalsePositive(
+            rawText,
+            item.quoteStart,
+            item.quoteEnd,
+            item.quote,
+            llmExtraction.vagueTermVerdicts
+          )
+      )
+    : ruleUnclear.items;
+  const removedFalsePositiveCount = ruleUnclear.items.length - retainedRuleUnclear.length;
   const items: RequirementItem[] = [];
   const claimedSpans: Array<{ start: number; end: number }> = [];
   let demotedQuotes = 0;
@@ -93,6 +167,7 @@ export function mergeAndVerifyBrief(params: {
     // 1. Verify every LLM Confirmed item against rawText verbatim.
     llmExtraction.confirmed.forEach((entry, idx) => {
       const span = findExactQuoteSpan(rawText, entry.quote, claimedSpans);
+      if (span && isNegatedSpan(rawText, span.start, span.end)) return;
       if (span) {
         claimedSpans.push({ start: span.start, end: span.end });
         items.push({
@@ -117,7 +192,7 @@ export function mergeAndVerifyBrief(params: {
             'Demoted from Confirmed: quote did not match the original client text verbatim. Verify manually before scoping.',
           question: `Could you confirm whether "${entry.title}" is required in this release?`,
           confidence: 0.4,
-          priority: 'high',
+          priority: 'medium',
           demotedFromConfirmed: true,
         });
       }
@@ -125,7 +200,23 @@ export function mergeAndVerifyBrief(params: {
 
     // 2. Add LLM unclear items (verifying quote spans when present).
     llmExtraction.unclear.forEach((entry, idx) => {
-      const span = findExactQuoteSpan(rawText, entry.quote);
+      const positionedQuote =
+        rawText.slice(entry.quoteStart, entry.quoteEnd) === entry.quote
+          ? { start: entry.quoteStart, end: entry.quoteEnd, exact: entry.quote }
+          : null;
+      const span = positionedQuote ?? findExactQuoteSpan(rawText, entry.quote);
+      if (span && isNegatedSpan(rawText, span.start, span.end)) return;
+      if (
+        isHighConfidenceFalsePositive(
+          rawText,
+          span?.start,
+          span?.end,
+          span?.exact,
+          llmExtraction.vagueTermVerdicts
+        )
+      ) {
+        return;
+      }
       items.push({
         id: `unclear-llm-${idx + 1}`,
         title: entry.title,
@@ -137,12 +228,12 @@ export function mergeAndVerifyBrief(params: {
         reason: entry.reason,
         question: entry.question,
         confidence: entry.confidence,
-        priority: entry.priority,
+        priority: keepHighPriorityOnlyWithContext(rawText, entry.priority, entry.title, entry.question),
       });
     });
 
     // 3. Merge any rule-caught vague terms that don't overlap LLM unclear spans.
-    for (const ruleItem of ruleUnclear.items) {
+    for (const ruleItem of retainedRuleUnclear) {
       const overlaps = items.some(
         (existing) =>
           existing.status === 'unclear' &&
@@ -166,7 +257,7 @@ export function mergeAndVerifyBrief(params: {
         category: entry.category,
         reason: entry.reason,
         question: entry.question,
-        priority: entry.priority,
+        priority: keepHighPriorityOnlyWithContext(rawText, entry.priority, entry.title, entry.question),
       });
     });
 
@@ -181,7 +272,7 @@ export function mergeAndVerifyBrief(params: {
     }
   } else {
     // Pure local rule engine mode
-    const ruleConfirmed = extractConfirmedByRules(rawText);
+    const ruleConfirmed = extractConfirmedByRules(rawText, vagueTermFilter);
     const ruleMissing = extractMissingByRules(rawText, templateHint);
 
     // Final safety check on rule-confirmed items too
@@ -201,7 +292,7 @@ export function mergeAndVerifyBrief(params: {
           status: 'unclear',
           demotedFromConfirmed: true,
           reason: 'Quote verification failed — verify against raw text.',
-          priority: 'high',
+          priority: 'medium',
         });
       }
     }
@@ -255,7 +346,7 @@ export function mergeAndVerifyBrief(params: {
       confirmedCount,
       unclearCount,
       missingCount,
-      buzzwordsCaught: ruleUnclear.buzzwordsCaught,
+      buzzwordsCaught: ruleUnclear.buzzwordsCaught - removedFalsePositiveCount,
       demotedQuotes,
     },
   };

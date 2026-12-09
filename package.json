@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "jest"
+    "test": "jest",
+    "benchmark": "node scripts/benchmark.cjs",
+    "check:llm": "node scripts/check-llm.cjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

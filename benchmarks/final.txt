@@ -1,0 +1,99 @@
+﻿
+> briefready@0.1.0 benchmark
+> node scripts/benchmark.cjs
+
+Matching: Confirmed and Unclear match one-to-one on case-insensitive exact quote text (whitespace collapsed). Missing matches one-to-one on category plus a fixed topic alias list in its title/reason/question. Unmatched predictions are false positives; unmatched expectations are false negatives. Overall F1 is micro-averaged across all buckets.
+
+local-rules / tuning (evaluated 20)
+bucket      precision  recall     F1
+confirmed   90.7%      86.7%      88.6%
+unclear     88.9%      80.0%      84.2%
+missing     91.5%      96.2%      93.8%
+overall F1: 90.9%
+invented Confirmed (unmatched to expected): 4
+non-verbatim Confirmed after quote gate: 0
+response time ms: mean 1.8, p50 0.5, p95 4.8
+
+local-rules / holdout (evaluated 10)
+bucket      precision  recall     F1
+confirmed   86.7%      61.9%      72.2%
+unclear     75.0%      66.7%      70.6%
+missing     91.7%      89.2%      90.4%
+overall F1: 82.5%
+invented Confirmed (unmatched to expected): 2
+non-verbatim Confirmed after quote gate: 0
+response time ms: mean 0.8, p50 0.3, p95 5.1
+
+local-rules / all (evaluated 30)
+bucket      precision  recall     F1
+confirmed   89.7%      78.8%      83.9%
+unclear     84.6%      75.9%      80.0%
+missing     91.5%      93.9%      92.7%
+overall F1: 88.3%
+invented Confirmed (unmatched to expected): 6
+non-verbatim Confirmed after quote gate: 0
+response time ms: mean 1.4, p50 0.4, p95 5.1
+
+LLM benchmark: no API key configured; LLM calls will report as fallbacks and will not enter LLM metrics
+tuning-01-bakery: fallback (excluded from LLM metrics)
+tuning-02-booking: fallback (excluded from LLM metrics)
+tuning-03-false-positive-modern-warfare: fallback (excluded from LLM metrics)
+tuning-04-tentative-may: fallback (excluded from LLM metrics)
+tuning-05-hinglish-ecommerce: fallback (excluded from LLM metrics)
+tuning-06-explicit-payment: fallback (excluded from LLM metrics)
+tuning-07-auth-and-dashboard: fallback (excluded from LLM metrics)
+tuning-08-law-firm: fallback (excluded from LLM metrics)
+tuning-09-negated-stripe-prefix: fallback (excluded from LLM metrics)
+tuning-10-conditional-payment: fallback (excluded from LLM metrics)
+tuning-11-csv-export: fallback (excluded from LLM metrics)
+tuning-12-simple-syrup-false-positive: fallback (excluded from LLM metrics)
+tuning-13-mobile-scheduling: fallback (excluded from LLM metrics)
+tuning-14-hinglish-booking: fallback (excluded from LLM metrics)
+tuning-15-may-month: fallback (excluded from LLM metrics)
+tuning-16-hypothetical-razorpay: fallback (excluded from LLM metrics)
+tuning-17-not-needed-suffix: fallback (excluded from LLM metrics)
+tuning-18-delivery-and-rs-budget: fallback (excluded from LLM metrics)
+tuning-19-products-and-pricing: fallback (excluded from LLM metrics)
+tuning-20-saas-maybe: fallback (excluded from LLM metrics)
+holdout-21-inr-grouping: fallback (excluded from LLM metrics)
+holdout-22-may-not-date: fallback (excluded from LLM metrics)
+holdout-23-negation-after-term: fallback (excluded from LLM metrics)
+holdout-24-hinglish-inr: fallback (excluded from LLM metrics)
+holdout-25-buzzword-context: fallback (excluded from LLM metrics)
+holdout-26-may-tentative-hinglish: fallback (excluded from LLM metrics)
+holdout-27-budget-rupees-symbol: fallback (excluded from LLM metrics)
+holdout-28-hinglish-negated-gateway: fallback (excluded from LLM metrics)
+holdout-29-future-may-milestone: fallback (excluded from LLM metrics)
+holdout-30-if-possible-negated: fallback (excluded from LLM metrics)
+
+hybrid-llm results / tuning (evaluated 0; LLM fallbacks 20)
+bucket      precision  recall     F1
+confirmed   n/a        n/a        n/a
+unclear     n/a        n/a        n/a
+missing     n/a        n/a        n/a
+overall F1: n/a
+invented Confirmed (unmatched to expected): n/a
+non-verbatim Confirmed after quote gate: n/a
+response time ms: mean n/a, p50 n/a, p95 n/a
+
+hybrid-llm results / holdout (evaluated 0; LLM fallbacks 10)
+bucket      precision  recall     F1
+confirmed   n/a        n/a        n/a
+unclear     n/a        n/a        n/a
+missing     n/a        n/a        n/a
+overall F1: n/a
+invented Confirmed (unmatched to expected): n/a
+non-verbatim Confirmed after quote gate: n/a
+response time ms: mean n/a, p50 n/a, p95 n/a
+
+hybrid-llm results / all (evaluated 0; LLM fallbacks 30)
+bucket      precision  recall     F1
+confirmed   n/a        n/a        n/a
+unclear     n/a        n/a        n/a
+missing     n/a        n/a        n/a
+overall F1: n/a
+invented Confirmed (unmatched to expected): n/a
+non-verbatim Confirmed after quote gate: n/a
+response time ms: mean n/a, p50 n/a, p95 n/a
+LLM fallbacks excluded from LLM scoring: 30/30
+LLM fallback response time ms: tuning 0.1, holdout 0.0, all 0.1

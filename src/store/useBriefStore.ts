@@ -10,22 +10,33 @@ import {
   RequirementCategory,
   RequirementItem,
   RequirementStatus,
+  VagueTermFilter,
 } from '@/lib/brief/schema';
+import { mergeAndVerifyBrief } from '@/lib/brief/mergeAndVerify';
+
+const ANALYZE_TIMEOUT_MS = 18_000;
+
+export type AnalysisPhase = 'reading' | 'extracting' | 'verifying' | 'finalizing' | null;
 
 interface BriefState {
   rawText: string;
   templateHint: 'auto' | 'ecommerce' | 'saas' | 'marketing';
+  vagueTermFilter: VagueTermFilter;
   currentBrief: BriefAnalysis | null;
   history: BriefAnalysis[];
   activeHighlightId: string | null;
+  hoveredHighlightId: string | null;
   activeTab: 'brief' | 'deliverables' | 'questions';
   isAnalyzing: boolean;
+  analysisPhase: AnalysisPhase;
   error: string | null;
   theme: 'light' | 'dark';
 
   setRawText: (text: string) => void;
   setTemplateHint: (hint: 'auto' | 'ecommerce' | 'saas' | 'marketing') => void;
+  setVagueTermFilter: (filter: VagueTermFilter) => void;
   setActiveHighlightId: (id: string | null) => void;
+  setHoveredHighlightId: (id: string | null) => void;
   setActiveTab: (tab: 'brief' | 'deliverables' | 'questions') => void;
   toggleTheme: () => void;
   analyzeRawText: (overrideText?: string) => Promise<void>;
@@ -80,17 +91,22 @@ export const useBriefStore = create<BriefState>()(
     (set, get) => ({
       rawText: '',
       templateHint: 'auto',
+      vagueTermFilter: 'auto',
       currentBrief: null,
       history: [],
       activeHighlightId: null,
+      hoveredHighlightId: null,
       activeTab: 'brief',
       isAnalyzing: false,
+      analysisPhase: null,
       error: null,
       theme: 'light',
 
       setRawText: (text) => set({ rawText: text, error: null }),
       setTemplateHint: (hint) => set({ templateHint: hint }),
+      setVagueTermFilter: (filter) => set({ vagueTermFilter: filter }),
       setActiveHighlightId: (id) => set({ activeHighlightId: id }),
+      setHoveredHighlightId: (id) => set({ hoveredHighlightId: id }),
       setActiveTab: (tab) => set({ activeTab: tab }),
       toggleTheme: () => set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })),
 
@@ -109,36 +125,94 @@ export const useBriefStore = create<BriefState>()(
           return;
         }
 
-        set({ isAnalyzing: true, error: null, activeHighlightId: null });
-        try {
-          const res = await fetch('/api/analyze', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ rawText: textToAnalyze, templateHint: get().templateHint }),
+        set({
+          isAnalyzing: true,
+          analysisPhase: 'reading',
+          error: null,
+          activeHighlightId: null,
+          hoveredHighlightId: null,
+        });
+        const templateHint = get().templateHint;
+        const configuredVagueTermFilter = get().vagueTermFilter;
+        const vagueTermFilter =
+          configuredVagueTermFilter === 'auto' ? templateHint : configuredVagueTermFilter;
+        const makeLocalBrief = (warning: string) =>
+          mergeAndVerifyBrief({
+            rawText: textToAnalyze,
+            templateHint,
+            vagueTermFilter,
+            warnings: [warning],
           });
-          const data = await res.json();
-          if (!res.ok) {
-            set({ isAnalyzing: false, error: data.error ?? 'Failed to analyze request.' });
-            return;
-          }
-
-          const brief = data as BriefAnalysis;
+        const saveBrief = (brief: BriefAnalysis) =>
           set((state) => ({
             isAnalyzing: false,
+            analysisPhase: null,
             currentBrief: brief,
             rawText: brief.rawText,
             activeTab: 'brief',
             history: syncHistory(state.history, brief),
           }));
-        } catch {
-          set({
-            isAnalyzing: false,
-            error: 'Network error while reaching /api/analyze. Please try again.',
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const controller = new AbortController();
+          timeoutId = setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
+          set({ analysisPhase: 'extracting' });
+          const res = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ rawText: textToAnalyze, templateHint, vagueTermFilter }),
+            signal: controller.signal,
           });
+          if (!res.ok) {
+            if (res.status >= 500) {
+              set({ analysisPhase: 'verifying' });
+              const localBrief = makeLocalBrief('API unavailable; analyzed in local mode.');
+              set({ analysisPhase: 'finalizing' });
+              saveBrief(localBrief);
+              return;
+            }
+            let error = 'Failed to analyze request.';
+            try {
+              const data = await res.json();
+              error = data.error ?? error;
+            } catch {
+              // Keep the status error when the server does not return JSON.
+            }
+            set({ isAnalyzing: false, analysisPhase: null, error });
+            return;
+          }
+
+          set({ analysisPhase: 'verifying' });
+          const data = await res.json();
+          const brief = data as BriefAnalysis;
+          set({ analysisPhase: 'finalizing' });
+          saveBrief(brief);
+        } catch {
+          try {
+            set({ analysisPhase: 'verifying' });
+            const localBrief = makeLocalBrief('API timed out or was unreachable; analyzed in local mode.');
+            set({ analysisPhase: 'finalizing' });
+            saveBrief(localBrief);
+          } catch {
+            set({
+              isAnalyzing: false,
+              analysisPhase: null,
+              error: 'Unable to analyze the request locally. Please try again.',
+            });
+          }
+        } finally {
+          if (timeoutId) clearTimeout(timeoutId);
         }
       },
 
-      resetToPaste: () => set({ currentBrief: null, activeHighlightId: null, error: null }),
+      resetToPaste: () =>
+        set({
+          currentBrief: null,
+          activeHighlightId: null,
+          hoveredHighlightId: null,
+          analysisPhase: null,
+          error: null,
+        }),
 
       loadFromHistory: (id) => {
         const found = get().history.find((h) => h.id === id);
@@ -147,6 +221,7 @@ export const useBriefStore = create<BriefState>()(
             currentBrief: found,
             rawText: found.rawText,
             activeHighlightId: null,
+            hoveredHighlightId: null,
             activeTab: 'brief',
             error: null,
           });
@@ -452,7 +527,17 @@ export const useBriefStore = create<BriefState>()(
       partialize: (state) => ({
         history: state.history,
         theme: state.theme,
+        vagueTermFilter: state.vagueTermFilter,
       }),
+      merge: (persistedState, currentState) => {
+        const persisted = persistedState as Partial<BriefState>;
+        return {
+          ...currentState,
+          history: persisted.history ?? currentState.history,
+          theme: persisted.theme ?? currentState.theme,
+          vagueTermFilter: persisted.vagueTermFilter ?? currentState.vagueTermFilter,
+        };
+      },
     }
   )
 );

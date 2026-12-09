@@ -1,7 +1,17 @@
 'use client';
 
-import { useState } from 'react';
-import { Check, Edit2, Link2, ShieldAlert, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Edit2,
+  Link2,
+  ShieldAlert,
+  Trash2,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { RequirementItem, RequirementStatus } from '@/lib/brief/schema';
 import { useBriefStore } from '@/store/useBriefStore';
 
@@ -12,7 +22,9 @@ interface RequirementCardProps {
 export function RequirementCard({ item }: RequirementCardProps) {
   const {
     activeHighlightId,
+    hoveredHighlightId,
     setActiveHighlightId,
+    setHoveredHighlightId,
     updateItem,
     changeItemStatus,
     deleteItem,
@@ -24,40 +36,96 @@ export function RequirementCard({ item }: RequirementCardProps) {
   const [title, setTitle] = useState(item.title);
   const [reason, setReason] = useState(item.reason ?? '');
   const [question, setQuestion] = useState(item.question ?? '');
+  const cardRef = useRef<HTMLDivElement | null>(null);
 
   const isDark = theme === 'dark';
-  const isHighlighted = activeHighlightId === item.id;
+  const isSelected = activeHighlightId === item.id;
+  const isHoveredFromSource = hoveredHighlightId === item.id;
+  const isEmphasized = isSelected || isHoveredFromSource;
   const hasSpan = typeof item.quoteStart === 'number' && typeof item.quoteEnd === 'number';
 
-  const statusStyles: Record<RequirementStatus, { badge: string; border: string; label: string }> = {
+  useEffect(() => {
+    if (isSelected && cardRef.current) {
+      cardRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+    }
+  }, [isSelected]);
+
+  const statusConfig: Record<
+    RequirementStatus,
+    {
+      label: string;
+      icon: typeof CheckCircle2;
+      badge: string;
+      surface: string;
+      quoteSurface: string;
+    }
+  > = {
     confirmed: {
-      badge: 'bg-[#147D5C] text-white',
-      border: isHighlighted
-        ? 'border-[#147D5C] ring-2 ring-[#147D5C]/30'
-        : isDark
-          ? 'border-slate-800 hover:border-emerald-800'
-          : 'border-slate-200 hover:border-emerald-300',
       label: 'Confirmed',
+      icon: CheckCircle2,
+      badge: isDark
+        ? 'border-emerald-400/35 bg-emerald-500/20 text-emerald-200'
+        : 'border-emerald-500/30 bg-emerald-500/15 text-emerald-800',
+      surface: isSelected
+        ? isDark
+          ? 'border-emerald-400/75 bg-emerald-950/60 ring-2 ring-emerald-400/40 shadow-[0_0_24px_rgba(16,185,129,0.28)]'
+          : 'border-[#147D5C] bg-white/95 ring-2 ring-[#147D5C]/30 shadow-[0_10px_28px_-6px_rgba(20,125,92,0.26)]'
+        : isHoveredFromSource
+          ? isDark
+            ? 'border-emerald-400/60 bg-emerald-950/45 shadow-[0_0_20px_rgba(16,185,129,0.22)] scale-[1.01]'
+            : 'border-emerald-500/60 bg-white/90 shadow-[0_8px_22px_-6px_rgba(20,125,92,0.2)] scale-[1.01]'
+          : isDark
+            ? 'border-emerald-500/20 bg-slate-900/55 hover:border-emerald-400/45 hover:bg-slate-900/75 hover:shadow-[0_6px_20px_-6px_rgba(16,185,129,0.18)]'
+            : 'border-emerald-500/20 bg-white/75 hover:border-emerald-500/45 hover:bg-white/95 hover:shadow-[0_6px_20px_-6px_rgba(20,125,92,0.16)]',
+      quoteSurface: isDark
+        ? 'border-emerald-500/25 bg-emerald-950/55 text-emerald-200'
+        : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-900',
     },
     unclear: {
-      badge: 'bg-[#E39E2B] text-white',
-      border: isHighlighted
-        ? 'border-[#E39E2B] ring-2 ring-[#E39E2B]/30'
-        : isDark
-          ? 'border-slate-800 hover:border-amber-800'
-          : 'border-slate-200 hover:border-amber-300',
       label: 'Unclear',
+      icon: AlertTriangle,
+      badge: isDark
+        ? 'border-amber-400/35 bg-amber-500/20 text-amber-200'
+        : 'border-amber-500/35 bg-amber-500/15 text-amber-800',
+      surface: isSelected
+        ? isDark
+          ? 'border-amber-400/75 bg-amber-950/55 ring-2 ring-amber-400/40 shadow-[0_0_24px_rgba(245,158,11,0.26)]'
+          : 'border-[#E39E2B] bg-white/95 ring-2 ring-[#E39E2B]/35 shadow-[0_10px_28px_-6px_rgba(227,158,43,0.26)]'
+        : isHoveredFromSource
+          ? isDark
+            ? 'border-amber-400/60 bg-amber-950/45 shadow-[0_0_20px_rgba(245,158,11,0.2)] scale-[1.01]'
+            : 'border-amber-500/60 bg-white/90 shadow-[0_8px_22px_-6px_rgba(227,158,43,0.2)] scale-[1.01]'
+          : isDark
+            ? 'border-amber-500/20 bg-slate-900/55 hover:border-amber-400/45 hover:bg-slate-900/75 hover:shadow-[0_6px_20px_-6px_rgba(245,158,11,0.16)]'
+            : 'border-amber-500/20 bg-white/75 hover:border-amber-500/45 hover:bg-white/95 hover:shadow-[0_6px_20px_-6px_rgba(227,158,43,0.16)]',
+      quoteSurface: isDark
+        ? 'border-amber-500/25 bg-amber-950/55 text-amber-200'
+        : 'border-amber-500/25 bg-amber-500/10 text-amber-950',
     },
     missing: {
-      badge: 'bg-[#D13B47] text-white',
-      border: isDark
-        ? 'border-slate-800 hover:border-rose-800'
-        : 'border-slate-200 hover:border-rose-300',
       label: 'Missing (TBC)',
+      icon: XCircle,
+      badge: isDark
+        ? 'border-rose-400/35 bg-rose-500/20 text-rose-200'
+        : 'border-rose-500/30 bg-rose-500/15 text-[#D13B47]',
+      surface: isSelected
+        ? isDark
+          ? 'border-rose-400/75 bg-rose-950/55 ring-2 ring-rose-400/40 shadow-[0_0_24px_rgba(244,63,94,0.26)]'
+          : 'border-[#D13B47] bg-white/95 ring-2 ring-[#D13B47]/30 shadow-[0_10px_28px_-6px_rgba(209,59,71,0.24)]'
+        : isDark
+          ? 'border-rose-500/20 bg-slate-900/55 hover:border-rose-400/45 hover:bg-slate-900/75 hover:shadow-[0_6px_20px_-6px_rgba(244,63,94,0.16)]'
+          : 'border-rose-500/20 bg-white/75 hover:border-rose-500/45 hover:bg-white/95 hover:shadow-[0_6px_20px_-6px_rgba(209,59,71,0.15)]',
+      quoteSurface: isDark
+        ? 'border-rose-500/25 bg-rose-950/55 text-rose-200'
+        : 'border-rose-500/20 bg-rose-500/10 text-rose-900',
     },
   };
 
-  const style = statusStyles[item.status];
+  const cfg = statusConfig[item.status];
+  const StatusIcon = cfg.icon;
 
   const handleSave = () => {
     if (!title.trim()) return;
@@ -72,41 +140,81 @@ export function RequirementCard({ item }: RequirementCardProps) {
     setIsEditing(false);
   };
 
+  const toggleSelection = () => {
+    if (isEditing) return;
+    setActiveHighlightId(isSelected ? null : item.id);
+  };
+
   return (
     <div
-      onClick={() => {
+      ref={cardRef}
+      role={isEditing ? undefined : 'button'}
+      tabIndex={isEditing ? undefined : 0}
+      aria-pressed={isEditing ? undefined : isSelected}
+      onClick={toggleSelection}
+      onMouseEnter={() => {
         if (hasSpan && !isEditing) {
-          setActiveHighlightId(isHighlighted ? null : item.id);
+          setHoveredHighlightId(item.id);
         }
       }}
-      className={`rounded-xl border p-3.5 transition ${style.border} ${
-        hasSpan && !isEditing ? 'cursor-pointer' : ''
-      } ${isDark ? 'bg-slate-900' : 'bg-white'}`}
+      onMouseLeave={() => {
+        if (hoveredHighlightId === item.id) {
+          setHoveredHighlightId(null);
+        }
+      }}
+      onKeyDown={(e) => {
+        if (!isEditing && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          toggleSelection();
+        }
+      }}
+      className={`rounded-2xl border p-3.5 backdrop-blur-md transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5C] ${
+        !isEditing ? 'cursor-pointer' : ''
+      } ${cfg.surface}`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${style.badge}`}>
-            {style.label}
-          </span>
           <span
-            className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
-              isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${cfg.badge}`}
+          >
+            <StatusIcon className="h-3 w-3" aria-hidden="true" />
+            <span>{cfg.label}</span>
+          </span>
+
+          <span
+            className={`rounded-lg border px-2 py-0.5 text-[11px] font-medium ${
+              isDark
+                ? 'border-white/10 bg-white/[0.06] text-slate-300'
+                : 'border-slate-200/80 bg-slate-100/75 text-slate-600'
             }`}
           >
             {item.category}
           </span>
+
           {item.demotedFromConfirmed && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/15 px-2 py-0.5 text-[11px] font-medium text-rose-600 dark:text-rose-400">
-              <ShieldAlert className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 rounded-lg border border-rose-500/25 bg-rose-500/12 px-2 py-0.5 text-[11px] font-medium text-rose-600 dark:text-rose-300">
+              <ShieldAlert className="h-3 w-3" aria-hidden="true" />
               Auto-demoted (no verbatim quote)
             </span>
           )}
+
           {item.edited && (
             <span className="text-[10px] font-medium text-slate-400">(edited)</span>
           )}
+
+          {isEmphasized && hasSpan && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#147D5C]/12 px-2 py-0.5 text-[10px] font-semibold text-[#147D5C] dark:bg-emerald-500/20 dark:text-emerald-300">
+              <Link2 className="h-2.5 w-2.5" aria-hidden="true" />
+              Linked in source
+            </span>
+          )}
         </div>
 
-        <div className="no-print flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="no-print flex items-center gap-1"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
           <button
             type="button"
             onClick={() => {
@@ -116,16 +224,26 @@ export function RequirementCard({ item }: RequirementCardProps) {
               setQuestion(item.question ?? '');
               setIsEditing((v) => !v);
             }}
-            className={`rounded p-1 text-slate-400 transition hover:text-slate-700 dark:hover:text-slate-200`}
+            className={`rounded-lg p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147D5C] ${
+              isDark
+                ? 'text-slate-400 hover:bg-white/10 hover:text-slate-100'
+                : 'text-slate-400 hover:bg-slate-100 hover:text-slate-800'
+            }`}
             title="Edit item"
+            aria-label={`Edit ${item.title}`}
           >
             <Edit2 className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={() => deleteItem(item.id)}
-            className="rounded p-1 text-slate-400 transition hover:text-rose-500"
+            className={`rounded-lg p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
+              isDark
+                ? 'text-slate-400 hover:bg-rose-500/15 hover:text-rose-400'
+                : 'text-slate-400 hover:bg-rose-50 hover:text-rose-600'
+            }`}
             title="Remove item"
+            aria-label={`Remove ${item.title}`}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -133,51 +251,66 @@ export function RequirementCard({ item }: RequirementCardProps) {
       </div>
 
       {isEditing ? (
-        <div className="mt-3 space-y-2.5" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="mt-3 space-y-2.5"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-slate-500">Title</label>
+            <label className="mb-1 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              Title
+            </label>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className={`w-full rounded-lg border px-2.5 py-1.5 text-sm outline-none ${
-                isDark ? 'border-slate-700 bg-slate-950 text-white' : 'border-slate-300 bg-white'
+              className={`w-full rounded-xl border px-3 py-1.5 text-sm outline-none focus:ring-2 ${
+                isDark
+                  ? 'border-white/15 bg-slate-950/75 text-white focus:border-emerald-400 focus:ring-emerald-500/20'
+                  : 'border-slate-300 bg-white/90 focus:border-[#147D5C] focus:ring-[#147D5C]/20'
               }`}
             />
           </div>
           {draftStatus !== 'confirmed' && (
             <>
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-500">
+                <label className="mb-1 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   Why it needs definition / TBC note
                 </label>
                 <input
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  className={`w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none ${
-                    isDark ? 'border-slate-700 bg-slate-950 text-white' : 'border-slate-300 bg-white'
+                  className={`w-full rounded-xl border px-3 py-1.5 text-xs outline-none focus:ring-2 ${
+                    isDark
+                      ? 'border-white/15 bg-slate-950/75 text-white focus:border-emerald-400 focus:ring-emerald-500/20'
+                      : 'border-slate-300 bg-white/90 focus:border-[#147D5C] focus:ring-[#147D5C]/20'
                   }`}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-slate-500">
+                <label className="mb-1 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   Client follow-up question
                 </label>
                 <input
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
-                  className={`w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none ${
-                    isDark ? 'border-slate-700 bg-slate-950 text-white' : 'border-slate-300 bg-white'
+                  className={`w-full rounded-xl border px-3 py-1.5 text-xs outline-none focus:ring-2 ${
+                    isDark
+                      ? 'border-white/15 bg-slate-950/75 text-white focus:border-emerald-400 focus:ring-emerald-500/20'
+                      : 'border-slate-300 bg-white/90 focus:border-[#147D5C] focus:ring-[#147D5C]/20'
                   }`}
                 />
               </div>
             </>
           )}
-          <div className="flex items-center justify-between pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <select
               value={draftStatus}
               onChange={(e) => setDraftStatus(e.target.value as RequirementStatus)}
-              className={`rounded-lg border px-2 py-1 text-xs ${
-                isDark ? 'border-slate-700 bg-slate-950 text-slate-200' : 'border-slate-300 bg-slate-50'
+              aria-label="Requirement status"
+              className={`rounded-xl border px-2.5 py-1.5 text-xs outline-none ${
+                isDark
+                  ? 'border-white/15 bg-slate-950/80 text-slate-200'
+                  : 'border-slate-300 bg-white/90 text-slate-800'
               }`}
             >
               <option value="confirmed">Move to Confirmed</option>
@@ -189,14 +322,18 @@ export function RequirementCard({ item }: RequirementCardProps) {
               <button
                 type="button"
                 onClick={() => setIsEditing(false)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs dark:border-slate-700"
+                className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                  isDark
+                    ? 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
               >
                 <X className="h-3 w-3" /> Cancel
               </button>
               <button
                 type="button"
                 onClick={handleSave}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#147D5C] px-2.5 py-1 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1 rounded-xl bg-[#147D5C] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-600"
               >
                 <Check className="h-3 w-3" /> Save
               </button>
@@ -204,28 +341,30 @@ export function RequirementCard({ item }: RequirementCardProps) {
           </div>
         </div>
       ) : (
-        <div className="mt-2">
-          <div className="text-sm font-semibold leading-snug">{item.title}</div>
+        <div className="mt-2.5">
+          <div
+            className={`text-sm font-semibold leading-snug ${
+              isDark ? 'text-slate-100' : 'text-slate-900'
+            }`}
+          >
+            {item.title}
+          </div>
 
           {item.quote && (
             <div
-              className={`mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs ${
-                item.status === 'confirmed'
-                  ? isDark
-                    ? 'bg-emerald-950/60 text-emerald-300'
-                    : 'bg-emerald-50 text-emerald-900'
-                  : isDark
-                    ? 'bg-amber-950/60 text-amber-300'
-                    : 'bg-amber-50 text-amber-900'
-              }`}
+              className={`mt-2 inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs ${cfg.quoteSurface}`}
             >
-              {hasSpan && <Link2 className="h-3 w-3 shrink-0 opacity-70" />}
+              {hasSpan && <Link2 className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />}
               <span className="italic">&ldquo;{item.quote}&rdquo;</span>
             </div>
           )}
 
           {item.reason && (
-            <p className={`mt-2 text-xs leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+            <p
+              className={`mt-2 text-xs leading-relaxed ${
+                isDark ? 'text-slate-300' : 'text-slate-600'
+              }`}
+            >
               {item.reason}
             </p>
           )}

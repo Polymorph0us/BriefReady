@@ -2,6 +2,7 @@ import { detectVagueTerms, VAGUE_TERM_RULES } from '../vagueTerms';
 import { mergeAndVerifyBrief } from '../mergeAndVerify';
 import { SAMPLE_REQUESTS } from '../samples';
 import { AnalyzeRequestSchema } from '../schema';
+import { extractMissingByRules } from '../ruleEngine';
 
 describe('BriefReady analyzer pipeline', () => {
   test('vague-term dictionary covers 100+ subjective buzzwords', () => {
@@ -71,6 +72,7 @@ describe('BriefReady analyzer pipeline', () => {
           },
         ],
         unclear: [],
+        vagueTermVerdicts: [],
         missing: [],
       },
     });
@@ -87,10 +89,65 @@ describe('BriefReady analyzer pipeline', () => {
     expect(result.deliverables).toHaveLength(1);
   });
 
+  test('reserves critical priority for missing questions supported by nearby client context', () => {
+    const extraction = {
+      projectTitle: 'Law Firm Website',
+      clientSummary: 'Informational redesign.',
+      confirmed: [],
+      unclear: [],
+      vagueTermVerdicts: [],
+      missing: [
+        {
+          title: 'Payment gateway',
+          category: 'Payments' as const,
+          reason: 'Payment details are unknown.',
+          question: 'Which payment gateway is needed?',
+          priority: 'high' as const,
+        },
+      ],
+    };
+    const ordinary = mergeAndVerifyBrief({
+      rawText: 'Please redesign our law firm informational website.',
+      llmExtraction: extraction,
+    });
+    expect(ordinary.questions.find((question) => question.question.includes('payment'))?.priority).toBe('medium');
+
+    const critical = mergeAndVerifyBrief({
+      rawText: 'Payment gateway is critical to launch; the site cannot accept orders without it.',
+      llmExtraction: extraction,
+    });
+    expect(critical.questions.find((question) => question.question.includes('payment'))?.priority).toBe('high');
+  });
+
+  test('does not add payment or photography checks from project type alone', () => {
+    const informationalSite = extractMissingByRules(
+      'Build an informational website for our law firm.',
+      'ecommerce'
+    );
+    expect(informationalSite.map((item) => item.id)).not.toContain('missing-payment');
+    expect(informationalSite.map((item) => item.id)).not.toContain('missing-content');
+
+    const onlineStore = extractMissingByRules(
+      'Build a product catalog and online checkout for our bakery; we need product photography.',
+      'ecommerce'
+    );
+    expect(onlineStore.map((item) => item.id)).toContain('missing-payment');
+    expect(onlineStore.map((item) => item.id)).toContain('missing-content');
+  });
+
   test('enforces rawText length constraints (10..10000 chars)', () => {
     expect(AnalyzeRequestSchema.safeParse({ rawText: 'too short' }).success).toBe(false);
     expect(AnalyzeRequestSchema.safeParse({ rawText: 'a'.repeat(10001) }).success).toBe(false);
     expect(AnalyzeRequestSchema.safeParse({ rawText: 'Build an online store for our bakery.' }).success).toBe(true);
+  });
+
+  test('accepts industry template filters on analysis requests', () => {
+    expect(
+      AnalyzeRequestSchema.safeParse({
+        rawText: 'Build an online store for our bakery.',
+        templateHint: 'ecommerce',
+      }).success
+    ).toBe(true);
   });
 
   test('never promotes unparsed vague sentences to Confirmed in local-rules mode', () => {
@@ -125,6 +182,7 @@ describe('BriefReady analyzer pipeline', () => {
         clientSummary: 'Summary',
         confirmed: [{ title: 'Menu display', category: 'Feature', quote: 'view our menu' }],
         unclear: [],
+        vagueTermVerdicts: [],
         missing: [],
       },
     });
@@ -133,8 +191,9 @@ describe('BriefReady analyzer pipeline', () => {
       .filter((i) => i.status === 'missing')
       .map((i) => i.category);
     expect(missingCategories).toEqual(
-      expect.arrayContaining(['Payments', 'Fulfillment', 'Timeline'])
+      expect.arrayContaining(['Payments', 'Timeline'])
     );
+    expect(missingCategories).not.toContain('Fulfillment');
   });
 
   test('ignores negated vague terms and negated confirmed patterns', () => {
@@ -152,6 +211,134 @@ describe('BriefReady analyzer pipeline', () => {
     expect(unclearQuotes).not.toContain('modern');
     expect(confirmedQuotes).not.toContain('e-commerce website');
     expect(confirmedQuotes).toEqual(expect.arrayContaining(['stripe', 'csv export']));
+  });
+
+  test('drops only high-confidence false-positive verdicts at the matching occurrence', () => {
+    const rawText = 'A modern joke; another modern phrase; build a modern storefront.';
+    const starts = [
+      rawText.indexOf('modern'),
+      rawText.indexOf('modern', rawText.indexOf('modern') + 1),
+      rawText.lastIndexOf('modern'),
+    ];
+    const result = mergeAndVerifyBrief({
+      rawText,
+      llmExtraction: {
+        projectTitle: 'Storefront',
+        clientSummary: 'Summary',
+        confirmed: [],
+        unclear: starts.map((quoteStart, index) => ({
+          title: `Modern occurrence ${index + 1}`,
+          category: 'Design' as const,
+          quote: 'modern',
+          quoteStart,
+          quoteEnd: quoteStart + 'modern'.length,
+          reason: 'Needs definition.',
+          question: 'What style do you mean?',
+          confidence: 0.8,
+          priority: 'medium' as const,
+        })),
+        vagueTermVerdicts: starts.map((quoteStart, index) => ({
+          term: 'modern',
+          quoteStart,
+          quoteEnd: quoteStart + 'modern'.length,
+          isFalsePositive: index < 2,
+          confidence: index === 0 ? 0.8 : 0.79,
+        })),
+        missing: [],
+      },
+    });
+
+    const unclear = result.items.filter((item) => item.status === 'unclear' && item.quote === 'modern');
+    expect(unclear.map((item) => item.quoteStart)).toEqual([starts[1], starts[2]]);
+    expect(result.stats.buzzwordsCaught).toBe(2);
+  });
+
+  test('keeps all regex matches in local-rules mode without LLM verdicts', () => {
+    const result = mergeAndVerifyBrief({
+      rawText: 'A modern joke; build a modern storefront.',
+    });
+    expect(result.items.filter((item) => item.status === 'unclear' && item.quote === 'modern')).toHaveLength(2);
+  });
+
+  test('does not confirm terms negated before or after them in local and LLM modes', () => {
+    const rawText = 'Stripe is not needed. We do not need PayPal. Razorpay is required.';
+    const local = mergeAndVerifyBrief({ rawText });
+    expect(
+      local.items
+        .filter((item) => item.status === 'confirmed')
+        .map((item) => item.quote?.toLowerCase())
+    ).toContain('razorpay');
+    expect(
+      local.items
+        .filter((item) => item.status === 'confirmed')
+        .map((item) => item.quote?.toLowerCase())
+    ).not.toEqual(expect.arrayContaining(['stripe', 'paypal']));
+
+    const hybrid = mergeAndVerifyBrief({
+      rawText,
+      llmExtraction: {
+        projectTitle: 'Payments',
+        clientSummary: 'Summary',
+        confirmed: [
+          { title: 'Stripe', category: 'Payments', quote: 'Stripe is not needed' },
+          { title: 'PayPal', category: 'Payments', quote: 'PayPal' },
+          { title: 'Razorpay', category: 'Payments', quote: 'Razorpay' },
+        ],
+        unclear: [],
+        vagueTermVerdicts: [],
+        missing: [],
+      },
+    });
+    const hybridQuotes = hybrid.items
+      .filter((item) => item.status === 'confirmed')
+      .map((item) => item.quote?.toLowerCase());
+    expect(hybridQuotes).toContain('razorpay');
+    expect(hybridQuotes).not.toEqual(expect.arrayContaining(['stripe', 'paypal']));
+  });
+
+  test('ignores vague terms negated on either side of the term', () => {
+    const rawText = 'We do not want a modern theme. The modern style is not needed.';
+    const result = mergeAndVerifyBrief({ rawText });
+    expect(
+      result.items.filter((item) => item.status === 'unclear' && item.quote === 'modern')
+    ).toHaveLength(0);
+  });
+
+  test('does not treat modal may as a launch month but recognizes May with date context', () => {
+    const modalMay = mergeAndVerifyBrief({
+      rawText: 'We may add a booking portal next quarter.',
+      templateHint: 'marketing',
+    });
+    expect(
+      modalMay.items.some((item) => item.status === 'missing' && item.category === 'Timeline')
+    ).toBe(true);
+
+    const calendarMay = mergeAndVerifyBrief({
+      rawText: 'Please target the website launch in May 2027.',
+      templateHint: 'marketing',
+    });
+    expect(
+      calendarMay.items.some((item) => item.status === 'missing' && item.category === 'Timeline')
+    ).toBe(false);
+  });
+
+  test('recognizes INR budget formats and checks them against the named scope threshold', () => {
+    const budgetMentions = ['₹40,000', 'Rs 40,000', 'INR 1,00,000'];
+    for (const budget of budgetMentions) {
+      const rawText = `We need a multi-vendor marketplace with a mobile app and real-time sync for ${budget}.`;
+      const result = mergeAndVerifyBrief({ rawText, templateHint: 'ecommerce' });
+      expect(
+        result.items.some((item) => item.status === 'missing' && item.title.toLowerCase().includes('budget'))
+      ).toBe(false);
+      const conflict = result.items.find((item) => item.id === 'conflict-budget-scope');
+      expect(conflict?.quote).toBe(budget);
+      expect(rawText.slice(conflict?.quoteStart, conflict?.quoteEnd)).toBe(budget);
+    }
+
+    const aboveThreshold = mergeAndVerifyBrief({
+      rawText: 'We need a multi-vendor marketplace with a mobile app and real-time sync for INR 1,00,001.',
+    });
+    expect(aboveThreshold.items.some((item) => item.id === 'conflict-budget-scope')).toBe(false);
   });
 
   test('extracts concrete verb-object clauses and infers domain project title', () => {
@@ -178,11 +365,11 @@ describe('BriefReady analyzer pipeline', () => {
     );
   });
 
-  test('supports customVagueTerms and smart-quote normalization in verbatim verification', () => {
-    const rawText = "We need a pixel-perfect site where customers can view the team's menu.";
+  test('applies SaaS word filtering and smart-quote normalization in verbatim verification', () => {
+    const rawText = "We need a scalable site where customers can view the team's menu.";
     const result = mergeAndVerifyBrief({
       rawText,
-      customVagueTerms: ['pixel-perfect'],
+      templateHint: 'saas',
       llmExtraction: {
         projectTitle: 'Menu Site',
         clientSummary: 'Summary',
@@ -194,6 +381,7 @@ describe('BriefReady analyzer pipeline', () => {
           },
         ],
         unclear: [],
+        vagueTermVerdicts: [],
         missing: [],
       },
     });
@@ -201,8 +389,22 @@ describe('BriefReady analyzer pipeline', () => {
     expect(result.items.some((i) => i.status === 'confirmed')).toBe(true);
     expect(
       result.items.some(
-        (i) => i.status === 'unclear' && i.quote?.toLowerCase() === 'pixel-perfect'
+        (i) => i.status === 'unclear' && i.quote?.toLowerCase() === 'scalable'
       )
     ).toBe(true);
+  });
+
+  test('filters industry-specific vague words by selected project type', () => {
+    const text = 'We need a scalable, high-converting platform with frictionless checkout.';
+    const autoTerms = detectVagueTerms(text, 'auto').map((item) => item.term);
+    const saasTerms = detectVagueTerms(text, 'saas').map((item) => item.term);
+    const marketingTerms = detectVagueTerms(text, 'marketing').map((item) => item.term);
+    const ecommerceTerms = detectVagueTerms(text, 'ecommerce').map((item) => item.term);
+
+    expect(autoTerms).toEqual(expect.arrayContaining(['scalable', 'high-converting', 'frictionless checkout']));
+    expect(saasTerms).toContain('scalable');
+    expect(saasTerms).not.toContain('frictionless checkout');
+    expect(marketingTerms).toContain('high-converting');
+    expect(ecommerceTerms).toEqual(expect.arrayContaining(['high-converting', 'frictionless checkout']));
   });
 });

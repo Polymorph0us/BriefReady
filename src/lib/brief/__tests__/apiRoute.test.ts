@@ -2,17 +2,17 @@ import { POST } from '@/app/api/analyze/route';
 import { BriefAnalysisSchema } from '../schema';
 
 describe('POST /api/analyze', () => {
-  const originalKey = process.env.OPENAI_API_KEY;
+  const originalKey = process.env.GROQ_API_KEY;
 
   beforeEach(() => {
-    delete process.env.OPENAI_API_KEY;
+    delete process.env.GROQ_API_KEY;
   });
 
   afterAll(() => {
     if (originalKey !== undefined) {
-      process.env.OPENAI_API_KEY = originalKey;
+      process.env.GROQ_API_KEY = originalKey;
     } else {
-      delete process.env.OPENAI_API_KEY;
+      delete process.env.GROQ_API_KEY;
     }
   });
 
@@ -31,6 +31,40 @@ describe('POST /api/analyze', () => {
     const json = await res.json();
     expect(BriefAnalysisSchema.safeParse(json).success).toBe(true);
     expect(json.mode).toBe('local-rules');
+  });
+
+  test('applies the selected industry word filter in local mode', async () => {
+    const req = new Request('http://localhost:3000/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.21' },
+      body: JSON.stringify({
+        rawText: 'We need a scalable web portal for our staff.',
+        templateHint: 'saas',
+      }),
+    });
+
+    const res = await POST(req);
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.items.some((item: { quote?: string; status: string }) => item.status === 'unclear' && item.quote === 'scalable')).toBe(true);
+  });
+
+  test('accepts a manual word-filter override separate from the project type', async () => {
+    const req = new Request('http://localhost:3000/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.22' },
+      body: JSON.stringify({
+        rawText: 'We need a scalable web portal for our team.',
+        templateHint: 'ecommerce',
+        vagueTermFilter: 'saas',
+      }),
+    });
+
+    const response = await POST(req);
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.items.some((item: { quote?: string; status: string }) => item.status === 'unclear' && item.quote === 'scalable')).toBe(true);
   });
 
   test('returns 400 on malformed JSON body', async () => {

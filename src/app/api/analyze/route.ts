@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { AnalyzeRequestSchema } from '@/lib/brief/schema';
+import { AnalyzeRequestSchema, VagueTermFilterSchema } from '@/lib/brief/schema';
 import { extractWithLLM } from '@/lib/brief/llmExtractor';
 import { mergeAndVerifyBrief } from '@/lib/brief/mergeAndVerify';
 
@@ -64,14 +64,16 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { rawText, templateHint, customVagueTerms } = parsed.data;
-    const llmResult = await extractWithLLM(rawText);
+    const { rawText, templateHint, vagueTermFilter } = parsed.data;
+    const parsedHintFilter = VagueTermFilterSchema.safeParse(templateHint);
+    const effectiveVagueTermFilter = vagueTermFilter ?? (parsedHintFilter.success ? parsedHintFilter.data : 'auto');
+    const llmResult = await extractWithLLM(rawText, effectiveVagueTermFilter);
     const warnings = llmResult.warning ? [llmResult.warning] : [];
 
     const brief = mergeAndVerifyBrief({
       rawText,
       templateHint,
-      customVagueTerms,
+      vagueTermFilter: effectiveVagueTermFilter,
       llmExtraction: llmResult.extraction,
       warnings,
     });

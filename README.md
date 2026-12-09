@@ -26,7 +26,7 @@ Instead of extrapolating unstated requirements, BriefReady separates every point
 
 1. **Zero Silent Assumptions:** Unverified or unstated specifications are never presented as confirmed scope.
 2. **Verbatim Quote Verification:** Every item classified as `Confirmed` must match an exact character-for-character substring in the original client request. Any LLM-extracted `Confirmed` item that fails exact substring verification is automatically demoted to `Unclear`.
-3. **Resilient Hybrid Execution:** The application operates deterministically offline via its local rule engine and upgrades to hybrid `gpt-4o-mini` Structured Outputs when `OPENAI_API_KEY` is configured, with a 5-second timeout fallback.
+3. **Resilient Hybrid Execution:** The application operates deterministically with its local rule engine and adds Groq `openai/gpt-oss-20b` structured extraction when `GROQ_API_KEY` is configured, with a 15-second timeout fallback.
 
 ---
 
@@ -35,7 +35,7 @@ Instead of extrapolating unstated requirements, BriefReady separates every point
 - **Request Input Canvas (`src/components/PasteCanvas.tsx`):**
   - Raw text input (10 to 10,000 characters) with live character counter and validation.
   - Pre-loaded sample inquiries (Artisanal Bakery, Fitness Coaching Portal, Law Firm Redesign).
-  - Domain template hints (`Auto`, `E-Commerce`, `SaaS`, `Marketing`) to guide missing-decision checks.
+  - Domain template hints (`Auto`, `E-Commerce`, `SaaS`, `Marketing`) to guide missing-decision checks and select matching vague-word filters.
   - Transparent processing and storage disclosure.
 - **Dual-View Audit Workspace (`src/components/DualViewWorkspace.tsx`, `src/components/RawTextViewer.tsx`):**
   - Side-by-side layout linking the original client text with interactive requirement cards (`Confirmed`, `Unclear`, `Missing (TBC)`).
@@ -44,11 +44,12 @@ Instead of extrapolating unstated requirements, BriefReady separates every point
 - **Deterministic NLP and Ambiguity Engine (`src/lib/brief/vagueTerms.ts`, `src/lib/brief/ruleEngine.ts`):**
   - Dictionary of 128 subjective terms across 5 categories (`Design`, `Scope`, `Timeline`, `Technical`, `UX`) with ±20-character false-positive context filtering (e.g., ignoring `Modern` in `Modern Warfare`).
   - Tentative-scope phrase detection (e.g., `if possible`, `maybe`, `nice to have`).
+  - Automatic vague-word filtering follows the selected project type; `Auto` scans all word sets. A manual filter can override it with SaaS, marketing, or E-Commerce vocabulary.
   - Multi-match confirmed pattern extraction; unparsed requirement sentences are routed to `Unclear` rather than silently confirmed.
   - Deterministic missing-decision checks (payments, delivery, content ownership, launch date, authentication/roles, budget).
 - **Hybrid LLM Extraction and Verification (`src/lib/brief/llmExtractor.ts`, `src/lib/brief/mergeAndVerify.ts`):**
-  - OpenAI `gpt-4o-mini` integration using `response_format: { type: 'json_schema', strict: true }` and Zod validation.
-  - 5,000 ms `AbortController` timeout with automatic fallback to `local-rules` mode.
+  - Groq `openai/gpt-oss-20b` integration using strict JSON Schema and Zod validation.
+  - 15,000 ms `AbortController` timeout with automatic fallback to `local-rules` mode.
   - Merges LLM output with deterministic vague-term and missing-decision checks so template hints apply in both modes.
 - **Interactive Brief Editing and Synchronization (`src/store/useBriefStore.ts`, `src/components/RequirementCard.tsx`):**
   - Inline editing of requirement titles, reasons, follow-up questions, and statuses with cancel-safe draft state.
@@ -75,7 +76,7 @@ flowchart TD
 
     API --> Guard["Body Size Guard (32 KB) & Rate Limiter (20 req/min)"]
     Guard --> ZodReq["AnalyzeRequestSchema (Zod)"]
-    ZodReq --> LLM["extractWithLLM() - OpenAI gpt-4o-mini (5s timeout)"]
+    ZodReq --> LLM["extractWithLLM() - Groq openai/gpt-oss-20b (15s timeout)"]
     ZodReq --> Rules["Local Rule Engine & Vague Term Detector"]
 
     LLM -->|"Structured JSON or null on fallback"| Merge["mergeAndVerifyBrief()"]
@@ -96,15 +97,15 @@ sequenceDiagram
     actor Builder
     participant FE as Next.js Client & Zustand
     participant API as POST /api/analyze
-    participant LLM as OpenAI gpt-4o-mini
+    participant LLM as Groq openai/gpt-oss-20b
     participant Merge as mergeAndVerifyBrief
 
     Builder->>FE: Paste raw client request & click Analyze
     FE->>API: POST { rawText, templateHint }
     API->>API: Check IP rate limit (429) & 32 KB body cap (413)
     API->>API: Validate rawText (10..10,000 chars) via Zod
-    alt OPENAI_API_KEY configured
-        API->>LLM: Send <client_request> with strict JSON Schema (5s timeout)
+    alt GROQ_API_KEY configured
+        API->>LLM: Send <client_request> with JSON Schema (15s timeout)
         LLM-->>API: Structured JSON or timeout/error fallback
     end
     API->>Merge: Combine LLM output (if any) + ruleEngine + vagueTerms
@@ -125,8 +126,8 @@ sequenceDiagram
 | Framework | Next.js 15 (App Router, TypeScript) | Consolidates frontend rendering and server-side API route handling in a single deployable unit, eliminating cross-origin setup and cold-start overhead between separate servers. |
 | UI & Styling | React 19, Tailwind CSS v4, Lucide Icons | Enables rapid, responsive split-pane layouts, dark/light theming, and print-specific CSS (`@media print`) without heavy UI component library overhead. |
 | State Management | Zustand (`persist` middleware) | Minimal boilerplate for synchronizing edits across the raw text highlighter, requirement cards, deliverables checklist, and `localStorage` session history. |
-| Validation | Zod | Single source of truth for runtime validation of API inputs, OpenAI JSON responses, and synthesized brief payloads, paired with full TypeScript type inference. |
-| AI Extraction | OpenAI `gpt-4o-mini` (`json_schema`, `strict: true`) | Enforces schema-compliant structured outputs with low latency and low token cost, bounded by a 5-second `AbortController` timeout. |
+| Validation | Zod | Single source of truth for runtime validation of API inputs, Groq JSON responses, and synthesized brief payloads, paired with full TypeScript type inference. |
+| AI Extraction | Groq `openai/gpt-oss-20b` (`json_schema`, strict mode) | Uses low reasoning effort and a 4,096-token completion cap, validates output with Zod, and allows 15 seconds before falling back. Truncated completions fall back to local rules. The browser waits up to 18 seconds for the API before using local rules. |
 | Testing & Linting | Jest (`ts-jest`), ESLint 9 (`eslint-config-next`) | Fast unit and route-handler testing in Node alongside React 19 and Next.js static analysis. |
 
 ---
@@ -146,14 +147,14 @@ sequenceDiagram
    - *Decision:* Persisted the 15 most recent briefs exclusively in browser `localStorage` (`briefready-storage-v1`).
    - *Tradeoff:* Enables zero-login, zero-database onboarding and keeps historical sessions on the user's device, at the cost of no cross-device sync.
 5. **Hybrid Rule Engine + LLM vs. LLM-Only**
-   - *Decision:* Paired `gpt-4o-mini` with a deterministic regex/keyword engine and a strict `indexOf` verbatim quote gate.
+   - *Decision:* Paired Groq `openai/gpt-oss-20b` with a deterministic regex/keyword engine and a strict `indexOf` verbatim quote gate.
    - *Tradeoff:* Guarantees the app functions without an API key and prevents silent LLM hallucinations, though local-only mode has narrower semantic coverage on novel domains than the LLM.
 
 ---
 
 ## Security and Privacy Model
 
-- **Server-Side Secret Isolation:** `OPENAI_API_KEY` is read exclusively on the server in `src/lib/brief/llmExtractor.ts` and is never exposed to client bundles.
+- **Server-Side Secret Isolation:** `GROQ_API_KEY` is read exclusively on the server in `src/lib/brief/llmExtractor.ts` and is never exposed to client bundles.
 - **Request Guards (`src/app/api/analyze/route.ts`):**
   - Enforces a `32,768`-byte raw payload limit (`HTTP 413`) prior to `JSON.parse`.
   - Enforces per-IP rate limiting (`20` requests/minute, `HTTP 429` with `Retry-After: 60`).
@@ -161,7 +162,7 @@ sequenceDiagram
 - **Prompt-Injection Mitigation (`src/lib/brief/llmExtractor.ts`):** Wraps user input in `<client_request>...</client_request>` delimiters and instructs the model to treat the block strictly as untrusted data. Verbatim quote verification independently prevents fabricated `Confirmed` items.
 - **HTTP Security Headers (`next.config.ts`):** Sets `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy`.
 - **XSS and Export Safety:** React renders all client and model outputs as escaped text nodes (no `dangerouslySetInnerHTML`). Markdown exports compute dynamic backtick fence lengths (`>= 4` backticks) to prevent code-block breakouts.
-- **Data Handling Disclosure:** In `local-rules` mode, text never leaves the host/browser pipeline for third-party AI APIs. When `OPENAI_API_KEY` is configured, pasted request text is transmitted to OpenAI (`api.openai.com`) for extraction.
+- **Data Handling Disclosure:** Pasted request text is sent to the BriefReady server for analysis and, when `GROQ_API_KEY` is configured, forwarded to Groq for extraction. Brief history remains in the browser.
 
 ---
 
@@ -184,7 +185,7 @@ src/
 ├── lib/brief/
 │   ├── __tests__/                 # Jest test suites (unit, 50-corpus, API route, LLM, store)
 │   ├── exportBrief.ts             # Client questionnaire & Markdown formatter
-│   ├── llmExtractor.ts            # OpenAI gpt-4o-mini client with 5s timeout & XML delimiters
+│   ├── llmExtractor.ts            # Groq structured extraction client with 15s timeout & XML delimiters
 │   ├── mergeAndVerify.ts          # Hybrid merger & verbatim quote verification gate
 │   ├── ruleEngine.ts              # Deterministic confirmed/unclear/missing extractors
 │   ├── samples.ts                 # Built-in sample client requests
@@ -210,7 +211,7 @@ npm install
 
 ### Environment Configuration (Optional)
 
-By default, BriefReady runs in **Local Rule Engine** mode with zero external API keys required. To enable hybrid `gpt-4o-mini` extraction, create `.env.local` from `.env.example`:
+By default, BriefReady runs in **Local Rule Engine** mode with zero external API keys required. To enable Groq hybrid extraction, create `.env.local` from `.env.example`:
 
 ```bash
 cp .env.example .env.local
@@ -219,7 +220,7 @@ cp .env.example .env.local
 Set your key in `.env.local`:
 
 ```env
-OPENAI_API_KEY=your_openai_api_key_here
+GROQ_API_KEY=your_groq_api_key_here
 ```
 
 ### Development Server

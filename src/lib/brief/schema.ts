@@ -78,6 +78,9 @@ export const BriefAnalysisSchema = z.object({
 });
 export type BriefAnalysis = z.infer<typeof BriefAnalysisSchema>;
 
+export const VagueTermFilterSchema = z.enum(['auto', 'ecommerce', 'saas', 'marketing']);
+export type VagueTermFilter = z.infer<typeof VagueTermFilterSchema>;
+
 export const AnalyzeRequestSchema = z.object({
   rawText: z
     .string()
@@ -85,11 +88,17 @@ export const AnalyzeRequestSchema = z.object({
     .min(10, 'Please paste at least 10 characters of a client request.')
     .max(10000, 'Request text cannot exceed 10,000 characters.'),
   templateHint: z.string().optional(),
-  customVagueTerms: z
-    .array(z.string().trim().min(1).max(60))
-    .max(30)
-    .optional(),
+  vagueTermFilter: VagueTermFilterSchema.optional(),
 });
+
+export const VagueTermVerdictSchema = z.object({
+  term: z.string(),
+  quoteStart: z.number().int().nonnegative(),
+  quoteEnd: z.number().int().positive(),
+  isFalsePositive: z.boolean(),
+  confidence: z.number().min(0).max(1),
+});
+export type VagueTermVerdict = z.infer<typeof VagueTermVerdictSchema>;
 
 /** Strict schema expected back from the LLM extractor before merge & quote verification. */
 export const LLMExtractionSchema = z.object({
@@ -109,10 +118,13 @@ export const LLMExtractionSchema = z.object({
       quote: z.string(),
       reason: z.string(),
       question: z.string(),
+      quoteStart: z.number().int().nonnegative(),
+      quoteEnd: z.number().int().positive(),
       confidence: z.number().min(0).max(1),
       priority: PrioritySchema,
     })
   ),
+  vagueTermVerdicts: z.array(VagueTermVerdictSchema),
   missing: z.array(
     z.object({
       title: z.string(),

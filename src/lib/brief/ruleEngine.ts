@@ -4,8 +4,9 @@ import {
   QuestionItem,
   RequirementCategory,
   RequirementItem,
+  VagueTermFilter,
 } from './schema';
-import { detectVagueTerms, isNegatedPrefix, VagueMatch } from './vagueTerms';
+import { detectVagueTerms, isNegatedSpan, VagueMatch } from './vagueTerms';
 
 export interface ConfirmedRulePattern {
   regex: RegExp;
@@ -111,6 +112,14 @@ const CONFIRMED_PATTERNS: ConfirmedRulePattern[] = [
   },
 ];
 
+const INDIAN_GROUPED_AMOUNT = String.raw`(?:\d{1,3}(?:,\d{2,3})+|\d+)(?:\.\d+)?`;
+const BUDGET_MENTION_REGEX = new RegExp(
+  String.raw`(?:\$|\u20AC|\u00A3|\u20B9|\bRs\.?|\bINR)\s*${INDIAN_GROUPED_AMOUNT}|${INDIAN_GROUPED_AMOUNT}\s*(?:\bINR\b|\bRs\.?)|\bbudget\s+(?:is|of)\s+\d+|\bretainer\b`,
+  'i'
+);
+const TIGHT_BUDGET_THRESHOLD_USD = 1_000;
+const TIGHT_BUDGET_THRESHOLD_INR = 100_000;
+
 interface MissingCheck {
   id: string;
   title: string;
@@ -133,7 +142,7 @@ const MISSING_CHECKS: MissingCheck[] = [
     satisfiedIf: /\b(stripe|paypal|square|razorpay|shopify\s+payments|apple\s+pay|cash\s+on\s+delivery|offline\s+payment|invoice)\b/i,
     reason: 'Transactional flow mentioned without specifying a payment processor or accepted payment methods.',
     question: 'Which payment gateway(s) do you want to support (e.g., Stripe, PayPal, Apple Pay, or pay-on-pickup)?',
-    priority: 'high',
+    priority: 'medium',
   },
   {
     id: 'missing-delivery',
@@ -144,13 +153,13 @@ const MISSING_CHECKS: MissingCheck[] = [
     satisfiedIf: /\b(radius|zip\s*code|miles|km|fedex|ups|usps|in-store\s+pickup|courier|delivery\s+fee)\b/i,
     reason: 'Delivery was requested, but zones, fees, lead times, and pickup options are unstated.',
     question: 'What are your delivery rules (local radius or zip codes, delivery fees, minimum order, and in-store pickup options)?',
-    priority: 'high',
+    priority: 'medium',
   },
   {
     id: 'missing-content',
     title: 'Content, photography & product copy ownership (TBC)',
     category: 'Content',
-    appliesIf: /./,
+    appliesIf: /\b(product|menu|portfolio|gallery|team|staff|food|dish|catalog(?:ue)?|brand|image|photo|copy|content)\b/i,
     templates: ['ecommerce', 'marketing'],
     satisfiedIf: /\b(we\s+will\s+provide\s+(?:photos|copy|images)|copy\s+is\s+ready|photos\s+ready|brand\s+assets\s+provided)\b/i,
     reason: 'No mention of who supplies product photos, menu/page copy, or brand guidelines.',
@@ -163,10 +172,10 @@ const MISSING_CHECKS: MissingCheck[] = [
     category: 'Timeline',
     appliesIf: /./,
     templates: ['ecommerce', 'saas', 'marketing'],
-    satisfiedIf: /\b(january|february|march|april|may|june|july|august|september|october|november|december|\d{1,2}\/\d{1,2}|\d+\s+weeks?|\d+\s+months?|q[1-4]\s+20\d{2})\b/i,
+    satisfiedIf: /\b(january|february|march|april|june|july|august|september|october|november|december|\d{1,2}\/\d{1,2}|\d+\s+weeks?|\d+\s+months?|q[1-4]\s+20\d{2})\b|\b(?:in|by|before|after|during|until|starting|from|target(?:ing)?|date\s+is|launch\s+is)\s+may\b|\bmay\s+(?:\d{1,2}(?:st|nd|rd|th)?|20\d{2})\b|\b\d{1,2}(?:st|nd|rd|th)?\s+may(?:\s+20\d{2})?\b/i,
     reason: 'No concrete calendar date or milestone schedule is stated in the request.',
     question: 'What specific target launch date are you aiming for, and are there key review milestones along the way?',
-    priority: 'high',
+    priority: 'medium',
   },
   {
     id: 'missing-auth',
@@ -185,7 +194,7 @@ const MISSING_CHECKS: MissingCheck[] = [
     category: 'Scope',
     appliesIf: /./,
     templates: ['ecommerce', 'saas', 'marketing'],
-    satisfiedIf: /\$\s?\d+|€\s?\d+|£\s?\d+|budget\s+is\s+\d+|retainer/i,
+    satisfiedIf: BUDGET_MENTION_REGEX,
     reason: 'Budget expectations and ongoing hosting/maintenance responsibilities are not defined.',
     question: 'Do you have an estimated budget range for this phase, and who will manage hosting and ongoing updates after launch?',
     priority: 'low',
@@ -213,7 +222,10 @@ export function inferProjectTitle(rawText: string): string {
   return 'Client Project Brief';
 }
 
-export function extractConfirmedByRules(rawText: string): RequirementItem[] {
+export function extractConfirmedByRules(
+  rawText: string,
+  vagueTermFilter: VagueTermFilter = 'auto'
+): RequirementItem[] {
   const items: RequirementItem[] = [];
   const usedSpans: Array<{ start: number; end: number }> = [];
 
@@ -229,7 +241,7 @@ export function extractConfirmedByRules(rawText: string): RequirementItem[] {
       const quoteStart = match.index;
       const quoteEnd = quoteStart + match[0].length;
       const overlaps = usedSpans.some((s) => !(quoteEnd <= s.start || quoteStart >= s.end));
-      if (overlaps || isNegatedPrefix(rawText, quoteStart)) continue;
+      if (overlaps || isNegatedSpan(rawText, quoteStart, quoteEnd)) continue;
 
       matchNum += 1;
       usedSpans.push({ start: quoteStart, end: quoteEnd });
@@ -257,10 +269,10 @@ export function extractConfirmedByRules(rawText: string): RequirementItem[] {
     const quoteStart = voMatch.index;
     const quoteEnd = quoteStart + voMatch[0].length;
     const overlaps = usedSpans.some((s) => !(quoteEnd <= s.start || quoteStart >= s.end));
-    if (overlaps || isNegatedPrefix(rawText, quoteStart)) continue;
+    if (overlaps || isNegatedSpan(rawText, quoteStart, quoteEnd)) continue;
 
     const exactQuote = rawText.slice(quoteStart, quoteEnd).trim();
-    if (detectVagueTerms(exactQuote).length > 0) continue;
+    if (detectVagueTerms(exactQuote, vagueTermFilter).length > 0) continue;
 
     voIdx += 1;
     usedSpans.push({ start: quoteStart, end: quoteStart + exactQuote.length });
@@ -345,12 +357,12 @@ export function vagueMatchToRequirement(match: VagueMatch, idx: number): Require
 
 export function extractUnclearByRules(
   rawText: string,
-  customVagueTerms?: string[]
+  vagueTermFilter: VagueTermFilter = 'auto'
 ): {
   items: RequirementItem[];
   buzzwordsCaught: number;
 } {
-  const vagueMatches = detectVagueTerms(rawText, customVagueTerms);
+  const vagueMatches = detectVagueTerms(rawText, vagueTermFilter);
   const items = vagueMatches.map((m, idx) => vagueMatchToRequirement(m, idx));
 
   // Also flag tentative / conditional scope phrases ("if possible", "maybe", "thinking about")
@@ -388,8 +400,8 @@ export function extractMissingByRules(rawText: string, templateHint?: string): R
   const missing: RequirementItem[] = [];
   const useTemplate = templateHint && templateHint !== 'auto';
   for (const check of MISSING_CHECKS) {
-    const matchesTemplate = useTemplate && check.templates?.includes(templateHint);
-    if ((matchesTemplate || check.appliesIf.test(rawText)) && !check.satisfiedIf.test(rawText)) {
+    const matchesTemplate = !useTemplate || !check.templates || check.templates.includes(templateHint);
+    if (matchesTemplate && check.appliesIf.test(rawText) && !check.satisfiedIf.test(rawText)) {
       missing.push({
         id: check.id,
         title: check.title,
@@ -414,13 +426,13 @@ export function detectConflictsByRules(
     /\b(marketplace|multi-?vendor|custom\s+erp|mobile\s+app|ios\s+and\s+android|real-?time\s+sync)\b/i.test(
       rawText
     );
-  const tightBudgetMatch = /\$\s?([1-9]\d{1,2})\b/.exec(rawText);
+  const tightBudgetMatch = findTightBudgetMatch(rawText);
   const tightTimelineMatch =
     /\b(24\s*hours?|48\s*hours?|[1-3]\s+days?|this\s+week|tomorrow|yesterday)\b/i.exec(rawText);
 
   if (highComplexity && tightBudgetMatch) {
     const start = tightBudgetMatch.index;
-    const quote = tightBudgetMatch[0];
+    const quote = tightBudgetMatch.quote;
     conflicts.push({
       id: 'conflict-budget-scope',
       title: 'Scope vs. budget feasibility conflict',
@@ -455,6 +467,39 @@ export function detectConflictsByRules(
   }
 
   return conflicts;
+}
+
+function findTightBudgetMatch(rawText: string): { index: number; quote: string } | null {
+  const patterns = [
+    {
+      regex: new RegExp(String.raw`\$\s*(${INDIAN_GROUPED_AMOUNT})`, 'gi'),
+      threshold: TIGHT_BUDGET_THRESHOLD_USD,
+      inclusive: false,
+    },
+    {
+      regex: new RegExp(String.raw`(?:\u20B9|\bRs\.?|\bINR)\s*(${INDIAN_GROUPED_AMOUNT})`, 'gi'),
+      threshold: TIGHT_BUDGET_THRESHOLD_INR,
+      inclusive: true,
+    },
+    {
+      regex: new RegExp(String.raw`(${INDIAN_GROUPED_AMOUNT})\s*(?:\bINR\b|\bRs\.?)`, 'gi'),
+      threshold: TIGHT_BUDGET_THRESHOLD_INR,
+      inclusive: true,
+    },
+  ];
+  const candidates: Array<{ index: number; quote: string }> = [];
+
+  for (const { regex, threshold, inclusive } of patterns) {
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(rawText)) !== null) {
+      const amount = Number(match[1].replace(/,/g, ''));
+      if (inclusive ? amount <= threshold : amount < threshold) {
+        candidates.push({ index: match.index, quote: match[0] });
+      }
+    }
+  }
+
+  return candidates.sort((a, b) => a.index - b.index)[0] ?? null;
 }
 
 export function buildDeliverablesFromConfirmed(items: RequirementItem[]): DeliverableItem[] {
