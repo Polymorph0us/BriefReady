@@ -59,8 +59,8 @@ const VAGUE_GROUPS: VagueGroupInput[] = [
       'next-gen',
     ],
     category: 'Design',
-    whatToDefine: 'Subjective visual style â€” needs 2-3 reference sites, brand colors, or typography rules.',
-    question: 'Could you share 2â€“3 reference websites whose look and feel you like, along with any existing brand colors or logo files?',
+    whatToDefine: 'Subjective visual style — needs 2-3 reference sites, brand colors, or typography rules.',
+    question: 'Could you share 2–3 reference websites whose look and feel you like, along with any existing brand colors or logo files?',
     priority: 'medium',
     falsePositiveContexts: [/\bmodern warfare\b/i, /\bmodern family\b/i, /\bmodern art\b/i, /\bclean energy\b/i],
   },
@@ -88,7 +88,7 @@ const VAGUE_GROUPS: VagueGroupInput[] = [
       'lightning fast',
     ],
     category: 'Scope',
-    whatToDefine: 'Subjective UX goal â€” needs defined user flows, target actions, and concrete acceptance criteria.',
+    whatToDefine: 'Subjective UX goal — needs defined user flows, target actions, and concrete acceptance criteria.',
     question: 'Which specific user steps matter most (for example, checkout in under 3 clicks, guest vs. account login, or mobile-first ordering)?',
     priority: 'medium',
     falsePositiveContexts: [/\bsimple syrup\b/i],
@@ -116,7 +116,7 @@ const VAGUE_GROUPS: VagueGroupInput[] = [
       'fast',
     ],
     category: 'Timeline',
-    whatToDefine: 'Ambiguous timeline â€” needs an exact target launch date and any hard event deadlines.',
+    whatToDefine: 'Ambiguous timeline — needs an exact target launch date and any hard event deadlines.',
     question: 'What is your target launch date, and is there a fixed event or milestone driving that deadline?',
     priority: 'high',
     falsePositiveContexts: [/\bfast food\b/i, /\bfast-growing\b/i, /\bfast fashion\b/i, /\bbreakfast\b/i],
@@ -153,7 +153,7 @@ const VAGUE_GROUPS: VagueGroupInput[] = [
       'things like that',
     ],
     category: 'Scope',
-    whatToDefine: 'Unbounded scope â€” needs an explicit list of pages, product count, and required features.',
+    whatToDefine: 'Unbounded scope — needs an explicit list of pages, product count, and required features.',
     question: 'How many pages and products/items do you expect at launch, and which exact features are must-haves for version 1?',
     priority: 'high',
     falsePositiveContexts: [/\bsimple syrup\b/i, /\bsimple to use\b/i],
@@ -172,7 +172,7 @@ const VAGUE_GROUPS: VagueGroupInput[] = [
       'solid',
     ],
     category: 'Technical',
-    whatToDefine: 'Non-functional buzzword â€” needs measurable targets (traffic, uptime, integrations, or compliance rules).',
+    whatToDefine: 'Non-functional buzzword — needs measurable targets (traffic, uptime, integrations, or compliance rules).',
     question: 'Are there specific technical or performance targets we should plan for (such as expected traffic, third-party integrations, or compliance needs)?',
     priority: 'low',
     falsePositiveContexts: [/\bsmartphone\b/i],
@@ -251,7 +251,7 @@ function escapeRegex(value: string): string {
 const NEGATION_PREFIX_REGEX =
   /\b(?:not|no|never|don't|do\s+not|doesn't|does\s+not|won't|will\s+not|avoid|without|instead\s+of|unlike|rather\s+than)\b[^.!?;,\n]{0,22}$/i;
 const NEGATION_SUFFIX_REGEX =
-  /^\s*[^.!?;,\n]{0,28}\b(?:(?:is|are|was|were|be|being|been)\s+)?(?:not|never|no(?:\s+longer)?|unneeded|unnecessary|unwanted)\b|^\s*[^.!?;,\n]{0,28}\b(?:(?:is|are|was|were|do|does|did|will|would|should|could|must|need)n['â€™]t\b)/i;
+  /^\s*[^.!?;,\n]{0,28}\b(?:(?:is|are|was|were|be|being|been)\s+)?(?:not|never|no(?:\s+longer)?|unneeded|unnecessary|unwanted)\b|^\s*[^.!?;,\n]{0,28}\b(?:(?:is|are|was|were|do|does|did|will|would|should|could|must|need)n['\u2019]t\b)/i;
 const NEGATION_IN_SPAN_REGEX =
   /\b(?:not|no|never|don't|do\s+not|doesn't|does\s+not|isn't|aren't|wasn't|weren't|won't|will\s+not|shouldn't|should\s+not|without|unneeded|unnecessary|unwanted)\b/i;
 const NEGATION_CONTRACTION_SUFFIX_REGEX =

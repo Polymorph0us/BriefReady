@@ -17,6 +17,13 @@ function getClientIp(request: Request): string {
 
 function isRateLimited(ip: string, now = Date.now()): boolean {
   const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  if (ipBuckets.size > 100) {
+    for (const [key, entries] of ipBuckets.entries()) {
+      const fresh = entries.filter((ts) => ts > windowStart);
+      if (fresh.length === 0) ipBuckets.delete(key);
+      else ipBuckets.set(key, fresh);
+    }
+  }
   const timestamps = (ipBuckets.get(ip) ?? []).filter((ts) => ts > windowStart);
   if (timestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
     ipBuckets.set(ip, timestamps);

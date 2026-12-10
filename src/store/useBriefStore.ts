@@ -12,7 +12,6 @@ import {
   RequirementStatus,
   VagueTermFilter,
 } from '@/lib/brief/schema';
-import { mergeAndVerifyBrief } from '@/lib/brief/mergeAndVerify';
 
 const ANALYZE_TIMEOUT_MS = 18_000;
 
@@ -136,13 +135,15 @@ export const useBriefStore = create<BriefState>()(
         const configuredVagueTermFilter = get().vagueTermFilter;
         const vagueTermFilter =
           configuredVagueTermFilter === 'auto' ? templateHint : configuredVagueTermFilter;
-        const makeLocalBrief = (warning: string) =>
-          mergeAndVerifyBrief({
+        const makeLocalBrief = async (warning: string) => {
+          const { mergeAndVerifyBrief } = await import('@/lib/brief/mergeAndVerify');
+          return mergeAndVerifyBrief({
             rawText: textToAnalyze,
             templateHint,
             vagueTermFilter,
             warnings: [warning],
           });
+        };
         const saveBrief = (brief: BriefAnalysis) =>
           set((state) => ({
             isAnalyzing: false,
@@ -166,7 +167,7 @@ export const useBriefStore = create<BriefState>()(
           if (!res.ok) {
             if (res.status >= 500) {
               set({ analysisPhase: 'verifying' });
-              const localBrief = makeLocalBrief('API unavailable; analyzed in local mode.');
+              const localBrief = await makeLocalBrief('API unavailable; analyzed in local mode.');
               set({ analysisPhase: 'finalizing' });
               saveBrief(localBrief);
               return;
@@ -190,7 +191,7 @@ export const useBriefStore = create<BriefState>()(
         } catch {
           try {
             set({ analysisPhase: 'verifying' });
-            const localBrief = makeLocalBrief('API timed out or was unreachable; analyzed in local mode.');
+            const localBrief = await makeLocalBrief('API timed out or was unreachable; analyzed in local mode.');
             set({ analysisPhase: 'finalizing' });
             saveBrief(localBrief);
           } catch {
