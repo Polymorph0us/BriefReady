@@ -19,7 +19,7 @@ require.extensions['.ts'] = function loadTypeScript(module, filename) {
   module._compile(output, filename);
 };
 
-require('../src/lib/brief/benchmark.ts')
+require('../packages/evaluation/src/benchmark.ts')
   .runBenchmark()
   .catch((error) => {
     console.error('Benchmark failed:', error instanceof Error ? error.message : 'unknown error');

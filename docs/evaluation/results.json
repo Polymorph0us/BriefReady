@@ -1,0 +1,146 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-25",
+  "environment": {
+    "os": "Windows (local developer machine)",
+    "database": "PostgreSQL 16 (postgres:16-alpine via Testcontainers / Docker 29.7.2)",
+    "frontendFramework": "Next.js 16.5.1 (Turbopack) + React 19.1",
+    "backendFramework": "Fastify 5.2.1 + Drizzle ORM 0.38.4 + pg-boss 12.43.0",
+    "groqApiKeyConfigured": false,
+    "emailProviderConfigured": false
+  },
+  "phase1Evaluation": {
+    "command": "npm run evaluate",
+    "dataset": "benchmarks/eval-100.json",
+    "totalCases": 100,
+    "frozenTestSplit": 40,
+    "mode": "local",
+    "results": {
+      "testFrozen": {
+        "unsupportedConfirmed": "0/80",
+        "confirmedPrecision": 0.1,
+        "confirmedRecall": 1.0,
+        "unclearPrecision": 0.364,
+        "unclearRecall": 1.0,
+        "conflictRecall": 0.5,
+        "missingPrecision": 0.381,
+        "missingRecall": 1.0
+      },
+      "all100": {
+        "unsupportedConfirmed": "0/198",
+        "confirmedPrecision": 0.333,
+        "confirmedRecall": 0.825,
+        "unclearPrecision": 0.474,
+        "unclearRecall": 0.807,
+        "conflictRecall": 0.5,
+        "missingPrecision": 0.514,
+        "missingRecall": 0.947
+      }
+    },
+    "liveLlmComparison": "NOT MEASURED (GROQ_API_KEY not configured; fell back to local mode)"
+  },
+  "localBenchmark30": {
+    "command": "npm run benchmark",
+    "dataset": "30-case brief benchmark (20 tuning / 10 holdout)",
+    "mode": "local",
+    "tuning20": {
+      "confirmed": { "precision": 0.907, "recall": 0.867, "f1": 0.886 },
+      "unclear": { "precision": 0.941, "recall": 0.8, "f1": 0.865 },
+      "missing": { "precision": 0.907, "recall": 0.628, "f1": 0.742 },
+      "overallF1": 0.809,
+      "inventedConfirmedUnmatched": 4,
+      "nonVerbatimConfirmedAfterQuoteGate": 0,
+      "latencyMs": { "mean": 3.0, "p50": 1.2, "p95": 7.9 }
+    },
+    "holdout10": {
+      "confirmed": { "precision": 0.867, "recall": 0.619, "f1": 0.722 },
+      "unclear": { "precision": 0.75, "recall": 0.667, "f1": 0.706 },
+      "missing": { "precision": 0.905, "recall": 0.514, "f1": 0.655 },
+      "overallF1": 0.685,
+      "inventedConfirmedUnmatched": 2,
+      "nonVerbatimConfirmedAfterQuoteGate": 0,
+      "latencyMs": { "mean": 2.3, "p50": 0.6, "p95": 10.2 }
+    },
+    "all30": {
+      "confirmed": { "precision": 0.897, "recall": 0.788, "f1": 0.839 },
+      "unclear": { "precision": 0.88, "recall": 0.759, "f1": 0.815 },
+      "missing": { "precision": 0.907, "recall": 0.591, "f1": 0.716 },
+      "overallF1": 0.772,
+      "inventedConfirmedUnmatched": 6,
+      "nonVerbatimConfirmedAfterQuoteGate": 0,
+      "latencyMs": { "mean": 2.8, "p50": 1.1, "p95": 10.2 }
+    },
+    "hybridResults": "NOT MEASURED (30/30 fell back to local because GROQ_API_KEY was unset)"
+  },
+  "automatedTests": {
+    "unitRegression": {
+      "command": "npx jest packages/core packages/contracts packages/evaluation apps/web --ci --silent",
+      "suitesPassed": 19,
+      "suitesTotal": 19,
+      "testsPassed": 98,
+      "testsTotal": 98,
+      "status": "PASSED"
+    },
+    "phase4PostgresIntegration": {
+      "command": "npx jest apps/api/src/__tests__/phase4DbAndWorkflow.test.ts --ci",
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "status": "PASSED"
+    },
+    "phase5PostgresIntegration": {
+      "command": "npx jest apps/api/src/__tests__/phase5Integration.test.ts --ci",
+      "testsPassed": 1,
+      "testsTotal": 1,
+      "status": "PASSED"
+    },
+    "phase6PostgresIntegration": {
+      "command": "npx jest apps/api/src/__tests__/phase6Integration.test.ts --ci",
+      "testsPassed": 1,
+      "testsTotal": 1,
+      "status": "PASSED"
+    },
+    "workerPostgresTests": {
+      "command": "npx jest apps/worker/src/__tests__ --ci",
+      "workerTests": "3/3 PASSED",
+      "failureAndDemoTests": "2/2 PASSED",
+      "status": "PASSED"
+    },
+    "playwrightE2E": {
+      "command": "npm run test:e2e",
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "includesAxeAccessibility": true,
+      "status": "PASSED"
+    },
+    "preExistingKnownIssue": {
+      "suite": "apps/api/src/__tests__/apiPostgres.test.ts",
+      "reason": "Jest CJS mode fails on dynamic import('cookie') inside @fastify/cookie v11 without --experimental-vm-modules"
+    }
+  },
+  "staticChecks": {
+    "migrationsCheck": "PASSED (7 migration files: 0001_init.sql..0007_phase6_intake_insights.sql)",
+    "encodingCheck": "PASSED (no mojibake or U+FFFD)",
+    "eslint": "PASSED (0 errors, 0 warnings)",
+    "typecheckAll6Workspaces": "PASSED (contracts, core, evaluation, api, worker, web)",
+    "nextBuild": "PASSED (Next.js 16.5.1 Turbopack)"
+  },
+  "humanUserTesting": {
+    "phase5UserTesting": {
+      "targetParticipants": "8-10",
+      "completedParticipants": 0,
+      "status": "NOT MEASURED (framework documented in docs/phase5-user-testing.md)"
+    },
+    "gate4Validation": {
+      "targetParticipants": 3,
+      "completedParticipants": 0,
+      "status": "NOT MEASURED (framework documented in docs/user-validation-gate4.md)"
+    }
+  },
+  "optionalFeatures": {
+    "ocr": "DISABLED (PHASE6_OCR_ENABLED=false)",
+    "voice": "DISABLED (PHASE6_VOICE_ENABLED=false)",
+    "multilingualThanglish": "DISABLED (PHASE6_MULTILINGUAL_ENABLED=false)",
+    "signedWebhooks": "DISABLED (PHASE6_WEBHOOKS_ENABLED=false)",
+    "tenantIsolatedCache": "DISABLED (PHASE6_CACHE_ENABLED=false)"
+  }
+}

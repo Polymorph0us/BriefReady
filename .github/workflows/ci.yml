@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Test, Typecheck, Lint, Encoding, Build & Benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check encoding (no mojibake)
+        run: npm run check:encoding
+
+      - name: Check migration discipline
+        run: node scripts/check-migrations.cjs
+
+      - name: Typecheck
+        run: npx tsc -p packages/contracts/tsconfig.json --noEmit && npx tsc -p packages/core/tsconfig.json --noEmit && npx tsc -p packages/evaluation/tsconfig.json --noEmit && npx tsc -p apps/api/tsconfig.json --noEmit && npx tsc -p apps/worker/tsconfig.json --noEmit && npx tsc -p apps/web/tsconfig.json --noEmit
+
+      - name: Lint (including monorepo import boundaries)
+        run: npm run lint
+
+      - name: Run unit & integration tests
+        run: npm test -- --ci
+
+      - name: Run Phase 1 evaluator
+        run: npm run evaluate
+
+      - name: Run benchmark
+        run: npm run benchmark
+
+      - name: Production build
+        run: npm run build
+
+  security:
+    name: Dependency & Secret Scans
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Dependency vulnerability scan
+        run: npm audit --audit-level=high
+
+      - name: Secret scan (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

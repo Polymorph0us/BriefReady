@@ -21,8 +21,7 @@ require.extensions['.ts'] = function loadTypeScript(module, filename) {
 };
 
 async function main() {
-  const { SAMPLE_REQUESTS } = require('../src/lib/brief/samples.ts');
-  const { extractWithLLM } = require('../src/lib/brief/llmExtractor.ts');
+  const { SAMPLE_REQUESTS, extractWithLLM } = require('../packages/core/src/index.ts');
   const bakery = SAMPLE_REQUESTS.find((sample) => sample.id === 'bakery-ecommerce');
   if (!bakery) throw new Error('Bakery sample was not found.');
 

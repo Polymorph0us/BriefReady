@@ -1,0 +1,21 @@
+{
+  "name": "@briefready/worker",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@briefready/contracts": "*",
+    "@briefready/core": "*",
+    "drizzle-orm": "^0.38.4",
+    "pg-boss": "^12.43.0",
+    "pino": "^9.6.0",
+    "postgres": "^3.4.5"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "^10.18.0",
+    "testcontainers": "^10.18.0"
+  }
+}

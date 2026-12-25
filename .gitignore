@@ -1,5 +1,5 @@
-# dependencies
-/node_modules
+# Dependencies
+node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -8,33 +8,49 @@
 !.yarn/releases
 !.yarn/versions
 
-# testing
-/coverage
+# Build outputs & caches
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+.turbo/
 
-# next.js
-/.next/
-/out/
+# Testing & Playwright artifacts
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
 
-# production
-/build
+# Local object storage & uploaded files (Phase 6)
+.briefready-storage/
 
-# misc
-.DS_Store
+# Environment files & secrets
+.env
+.env.*
+!.env.example
 *.pem
+*.key
 
-# debug
+# Logs & temp files
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+tmp/
+temp/
 
-# env files
-.env*
-!.env.example
+# IDEs & editors
+.vscode/
+.idea/
+*.swp
+*.swo
 
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
