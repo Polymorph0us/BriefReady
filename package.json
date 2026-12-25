@@ -13,7 +13,8 @@
     "build": "npm --workspace=@briefready/web run build",
     "start": "npm --workspace=@briefready/web run start",
     "lint": "eslint .",
-    "test": "jest",
+    "test": "npm run test:api && jest --testPathIgnorePatterns=apps/api/src/__tests__/apiPostgres.test.ts",
+    "test:api": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js apps/api/src/__tests__/apiPostgres.test.ts",
     "test:e2e": "playwright test",
     "benchmark": "node scripts/benchmark.cjs",
     "evaluate": "node scripts/evaluate.cjs",
@@ -23,6 +24,9 @@
     "db:seed": "npm --workspace=@briefready/api run db:seed",
     "db:seed:demo": "npm --workspace=@briefready/api run db:seed:demo",
     "db:reset:demo": "npm --workspace=@briefready/api run db:reset:demo"
+  },
+  "overrides": {
+    "light-my-request": "6.6.0"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.80.6",
