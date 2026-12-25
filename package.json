@@ -13,7 +13,7 @@
     "build": "npm --workspace=@briefready/web run build",
     "start": "npm --workspace=@briefready/web run start",
     "lint": "eslint .",
-    "test": "jest",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "test:e2e": "playwright test",
     "benchmark": "node scripts/benchmark.cjs",
     "evaluate": "node scripts/evaluate.cjs",
