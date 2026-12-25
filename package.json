@@ -24,6 +24,9 @@
     "db:seed:demo": "npm --workspace=@briefready/api run db:seed:demo",
     "db:reset:demo": "npm --workspace=@briefready/api run db:reset:demo"
   },
+  "overrides": {
+    "light-my-request": "6.6.0"
+  },
   "dependencies": {
     "@tanstack/react-query": "^5.80.6",
     "lucide-react": "^0.511.0",
