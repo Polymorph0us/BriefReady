@@ -13,7 +13,7 @@
     "build": "npm --workspace=@briefready/web run build",
     "start": "npm --workspace=@briefready/web run start",
     "lint": "eslint .",
-    "test": "jest",
+    "test": "node ./node_modules/jest/bin/jest.js --testPathIgnorePatterns=apiPostgres.test.ts && node --experimental-vm-modules ./node_modules/jest/bin/jest.js apps/api/src/__tests__/apiPostgres.test.ts",
     "test:e2e": "playwright test",
     "benchmark": "node scripts/benchmark.cjs",
     "evaluate": "node scripts/evaluate.cjs",
@@ -30,7 +30,7 @@
     "next": "^16.0.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "zod": "^3.25.0",
+    "zod": "^4.6.7",
     "zustand": "^5.0.5"
   },
   "devDependencies": {

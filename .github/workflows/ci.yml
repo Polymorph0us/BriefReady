@@ -37,7 +37,9 @@ jobs:
         run: npm run lint
 
       - name: Run unit & integration tests
-        run: npm test -- --ci
+        run: |
+          node ./node_modules/jest/bin/jest.js --testPathIgnorePatterns=apiPostgres.test.ts --ci
+          node --experimental-vm-modules ./node_modules/jest/bin/jest.js apps/api/src/__tests__/apiPostgres.test.ts --ci
 
       - name: Run Phase 1 evaluator
         run: npm run evaluate

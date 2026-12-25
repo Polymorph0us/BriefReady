@@ -7,6 +7,52 @@ import { createDb } from '../db/client';
 import { runMigrations } from '../db/migrate';
 import { seedCatalogue } from '../db/seed';
 
+// Jest CJS runtime cannot load ESM-only cookie@2.x via light-my-request's require('cookie')
+// and @fastify/cookie's dynamic import('cookie') simultaneously. Provide a minimal RFC 6265
+// bridge strictly in this test suite (production code uses the real cookie@2.x package).
+jest.mock('cookie', () => ({
+  __esModule: true,
+  parseCookie(header: string): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const part of String(header || '').split(';')) {
+      const idx = part.indexOf('=');
+      if (idx === -1) continue;
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      if (k) out[k] = decodeURIComponent(v);
+    }
+    return out;
+  },
+  stringifySetCookie(c: Record<string, unknown>): string {
+    const parts = [`${c.name}=${encodeURIComponent(String(c.value ?? ''))}`];
+    if (c.path) parts.push(`Path=${c.path}`);
+    if (c.maxAge !== undefined) parts.push(`Max-Age=${c.maxAge}`);
+    if (c.httpOnly) parts.push('HttpOnly');
+    if (c.secure) parts.push('Secure');
+    if (c.sameSite) parts.push(`SameSite=${c.sameSite}`);
+    return parts.join('; ');
+  },
+  parseSetCookie(str: string): Record<string, string> {
+    const [pair] = String(str || '').split(';');
+    const idx = pair.indexOf('=');
+    if (idx === -1) return { name: '', value: '' };
+    return { name: pair.slice(0, idx).trim(), value: decodeURIComponent(pair.slice(idx + 1).trim()) };
+  },
+  stringifyCookie(obj: Record<string, string>): string {
+    return Object.entries(obj)
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('; ');
+  },
+}));
+
+// Bridge ESM-only content-disposition pulled by @fastify/static (via @fastify/swagger-ui@6).
+jest.mock('content-disposition', () => ({
+  __esModule: true,
+  default: (filename: string) => `attachment; filename="${String(filename).replace(/"/g, '')}"`,
+  contentDisposition: (filename: string) => `attachment; filename="${String(filename).replace(/"/g, '')}"`,
+  parse: (header: string) => ({ type: String(header).split(';')[0].trim(), parameters: {} }),
+}));
+
 const RUN_PG_TESTS = process.env.SKIP_DOCKER_TESTS !== 'true';
 
 describe('Phase 2 API, RLS isolation, contracts, migrations & concurrency', () => {

@@ -43,7 +43,7 @@ export const DocumentRecordSchema = z.object({
   paragraphCount: z.number().int().nonnegative().nullable(),
   errorCode: z.string().nullable(),
   errorMessage: z.string().nullable(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   version: z.number().int().positive(),
   deletedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),

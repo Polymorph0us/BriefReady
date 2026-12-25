@@ -15,20 +15,20 @@
     "@briefready/core": "*",
     "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^10.0.2",
-    "@fastify/swagger": "^9.4.2",
-    "@fastify/swagger-ui": "^5.2.2",
+    "@fastify/swagger": "^9.5.1",
+    "@fastify/swagger-ui": "^6.1.5",
     "@opentelemetry/api": "^1.9.0",
-    "@opentelemetry/sdk-node": "^0.57.2",
-    "drizzle-orm": "^0.38.4",
-    "fastify": "^5.2.1",
-    "fastify-type-provider-zod": "^4.0.2",
+    "@opentelemetry/sdk-node": "^0.303.0",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.10",
+    "fastify-type-provider-zod": "^7.0.0",
     "pg-boss": "^12.43.0",
     "pino": "^9.6.0",
     "postgres": "^3.4.5",
-    "zod": "^3.25.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@testcontainers/postgresql": "^10.18.0",
-    "testcontainers": "^10.18.0"
+    "@testcontainers/postgresql": "^12.2.3",
+    "testcontainers": "^12.2.3"
   }
 }
